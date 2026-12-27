@@ -23,6 +23,10 @@ Then open http://localhost:3000. Without a token it shows made-up sample fares, 
 
 Never commit the keys. The daily limit resets when the server restarts.
 
+## Location
+
+On the first visit the browser asks for your location to find the nearest airport. This happens in the browser: your position is never sent to the server or saved. If you pick a city yourself, it stops asking.
+
 ## Good to know
 
 - Fares are the cheapest that Aviasales users found in the last 48 hours. They aren't live, and quiet routes can be missing.

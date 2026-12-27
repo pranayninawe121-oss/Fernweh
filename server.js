@@ -1,6 +1,7 @@
 // Serves the page and fetches fares. Keeps the API keys private. No dependencies.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 
 const env = process.env;
 const PORT = env.PORT || 3000;
@@ -108,8 +109,11 @@ async function check({ from, to, out, back, cur }) {
 
 createServer(async (req, res) => {
   const send = (code, body, type = 'application/json', keep = 'no-store') => {
-    res.writeHead(code, { 'content-type': type, 'cache-control': keep, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
-    res.end(type === 'application/json' && !Buffer.isBuffer(body) ? JSON.stringify(body) : body);
+    let data = type === 'application/json' && !Buffer.isBuffer(body) ? JSON.stringify(body) : body;
+    const zip = data.length > 2000 && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    if (zip) data = gzipSync(data);
+    res.writeHead(code, { ...(zip && { 'content-encoding': 'gzip' }), vary: 'accept-encoding', 'content-type': type, 'cache-control': keep, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
+    res.end(data);
   };
   try {
     const u = new URL(req.url, 'http://x'), q = Object.fromEntries(u.searchParams);

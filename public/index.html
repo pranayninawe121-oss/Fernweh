@@ -25,6 +25,7 @@ header{display:flex;align-items:center;gap:12px;padding:12px 20px 0}header b{fon
 #cur{border:0;background:none;min-height:44px}#cur option{background:var(--up)}
 #hero{position:relative;padding:4px 20px 0}h1{font-size:clamp(34px,8.6vw,56px);line-height:1.02;letter-spacing:-.035em;font-weight:600}
 h1 button{all:unset;cursor:pointer;border-bottom:3px solid var(--hot)}h1 button:focus-visible{outline:2px solid var(--hot);outline-offset:4px}
+#near{margin-top:10px;min-height:24px}#near button{all:unset;cursor:pointer;color:var(--ink);text-decoration:underline;text-underline-offset:4px;padding:6px 0}#near button:focus-visible{outline:2px solid var(--hot)}
 #wrap{position:relative;height:min(100vw,50vh);min-height:330px;margin:6px -20px 0}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}canvas:active{cursor:grabbing}
 #tools{position:absolute;right:16px;bottom:8px;display:grid;gap:8px}#tools button{width:44px;height:44px;border-radius:50%;border:0;background:var(--up);font-size:22px;line-height:1}
@@ -33,7 +34,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;curso
 </style>
 <div id="app"><header><b>Fernweh</b><span id="mode" hidden></span><select id="cur" aria-label="Currency"><option>EUR</option><option>INR</option><option>USD</option><option>GBP</option></select></header>
 <section id="hero"><h1><span id="h1a">Leave</span> <button id="from" aria-haspopup="dialog">Berlin</button> <span id="h1b"></span></h1>
-<div id="wrap"><canvas id="globe" role="img" aria-label="Globe showing the cheapest places to fly. The same places are in the list."></canvas><button id="lucky">Surprise me</button><div id="tools"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div></div></section>
+<p id="near" class="dim" role="status"></p>
+<div id="wrap"><canvas id="globe" role="img" aria-label="Globe showing the cheapest places to fly. The same places are in the list."></canvas><button id="lucky">Surprise me</button><div id="tools"><button id="loc" aria-label="Use my location"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div></div></section>
 
 <style>
 #side{padding:20px 20px 48px;display:grid;gap:20px;align-content:start}
@@ -47,9 +49,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;curso
 .lh{display:flex;justify-content:space-between;align-items:center;gap:12px}.lh select{border:0;background:none;min-height:44px;color:var(--dim);max-width:50%}.lh select option{background:var(--up)}
 #list{list-style:none;margin:0;padding:0}#list button{display:grid;grid-template-columns:1fr auto;gap:2px 16px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:14px 0}#list button:hover .c{color:var(--hot)}
 .c{font-size:19px;font-weight:600;line-height:1.25}.p{font-size:22px;font-weight:600;text-align:right;line-height:1.2}.m{grid-column:1/-1;font-size:15px;color:var(--dim)}.top .p{color:var(--hot)}
-#list.load{opacity:.4}
+#list.load,#ideas.load{opacity:.4}
+#ideas{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:20px;margin:12px -20px 0;padding:2px 20px;scrollbar-width:none}#ideas button{flex:0 0 208px;scroll-snap-align:start;text-align:left;border:0;border-radius:20px;background:var(--up);padding:16px;display:grid;gap:2px;align-content:start}#ideas button:first-child{background:var(--hot);color:var(--on)}#ideas button:first-child .m{color:var(--on)}#ideas .w{font-size:15px;margin-bottom:14px}#ideas .c{font-size:22px;line-height:1.1}#ideas .p{text-align:left}
 </style>
 <main id="side">
+<section id="sug"><h2 id="sh">Ideas from here</h2><div id="ideas"></div></section>
 <div class="f"><label>When<select id="month"></select></label><label>Trip<select id="trip"><option value="return">Return</option><option value="one">One way</option></select></label>
 <label id="lenw">How long<select id="len"><option value="">Any length</option><option value="1-4">Weekend, 1 to 4 nights</option><option value="5-9">About a week</option><option value="10-17">About two weeks</option><option value="18-99">Longer</option></select></label><label class="tog"><input type="checkbox" id="direct">Nonstop only</label></div>
 <div id="bud"><div class="bt"><label for="max">Budget</label><span id="bv"></span></div><div id="hist" aria-hidden="true"></div><input type="range" id="max" min="1" max="24" value="24"></div>
@@ -71,6 +75,6 @@ dialog{border:0;padding:0;color:var(--ink);background:var(--up);max-width:none;m
 #chk{background:#ece3cf;border-radius:16px;padding:14px 16px;display:grid;gap:4px}.sc{position:relative;height:8px;border-radius:8px;background:#cfc5ae;margin:12px 0 4px}.sc i{position:absolute;top:0;bottom:0;background:#7fa3a3;border-radius:8px}.sc b{position:absolute;top:-5px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--hot);border:3px solid var(--ink)}
 #chk a{color:inherit;font-weight:600}@media(max-width:899px){#sheet{max-height:52vh;gap:12px}#sheet .big{font-size:38px}}
 </style>
-<dialog id="pick" aria-label="Choose where you leave from"><div class="lh"><h2>Leaving from</h2><button class="ghost" id="pc">Close</button></div><input id="q" type="text" autocomplete="off" placeholder="City or airport code" aria-label="City or airport code"><ul id="res"></ul></dialog>
+<dialog id="pick" aria-label="Choose where you leave from"><div class="lh"><h2>Leaving from</h2><button class="ghost" id="pc">Close</button></div><input id="q" type="text" autocomplete="off" placeholder="City or airport code" aria-label="City or airport code"><button class="ghost" id="here">Use my location</button><ul id="res"></ul></dialog>
 <aside id="sheet" aria-label="Flight details" tabindex="-1"></aside>
 <script src="vendor/d3-array.min.js"></script><script src="vendor/d3-geo.min.js"></script><script src="vendor/topojson-client.min.js"></script><script src="app.js"></script></body></html>
