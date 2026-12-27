@@ -225,6 +225,27 @@ const check = async (f, b, box) => {
   if (/^https:\/\/www\.google\./.test(r.url)) box.append(link('', 'See this on Google Flights', r.url));
 };
 
+// Themes. The page colours are in index.html, the globe colours here.
+const LOOKS = {
+  ocean: { name: 'Ocean', bg: '#06262d', star: '#f7f1e388', halo: '#7fd0d0', sea: ['#2f929b', '#0c4550'], grid: '#ffffff12', land: '#f0e5c9', night: '#04293a4a', lamp: '#ffe3b0', hot: '#ff6a3d', on: '#2b0d02', chip: '#f7f1e3', text: '#06262d', dot: '#0a3a44' },
+  day: { name: 'Daylight', bg: '#ffffff', star: '', halo: '#8ccbe2', sea: ['#b9e2f0', '#63b0cc'], grid: '#ffffff40', land: '#fffaf0', night: '#0b3a5533', lamp: '#fff3c4', hot: '#d63a10', on: '#ffffff', chip: '#0d2730', text: '#ffffff', dot: '#0d2730' },
+  rose: { name: 'Rosewood', bg: '#3a0d1e', star: '#ffeee877', halo: '#ff9d84', sea: ['#a5445c', '#5c1a31'], grid: '#ffffff12', land: '#fbd9cd', night: '#2a071a4a', lamp: '#ffe0b8', hot: '#ff9d84', on: '#3a0d1e', chip: '#ffeee8', text: '#3a0d1e', dot: '#54182d' },
+  mono: { name: 'Black', bg: '#000000', star: '#ffffff77', halo: '#9a9a9a', sea: ['#2c2c2c', '#121212'], grid: '#ffffff10', land: '#8d8d8d', night: '#0000004a', lamp: '#ffffff', hot: '#ffffff', on: '#000000', chip: '#2a2a2a', text: '#ffffff', dot: '#000000' },
+};
+let T;
+const dress = k => {
+  if (!Object.hasOwn(LOOKS, k)) k = 'ocean'; s.theme = k; T = LOOKS[k]; const root = document.documentElement;
+  if (k === 'ocean') delete root.dataset.look; else root.dataset.look = k;
+  document.querySelector('meta[name=theme-color]').content = T.bg; for (const b of $('looks').children) b.setAttribute('aria-pressed', b.dataset.k === k);
+};
+$('looks').append(...Object.entries(LOOKS).map(([k, c]) => {
+  const b = el('button'); b.dataset.k = k; // fixed colours from the list above, nothing from outside
+  b.innerHTML = `<svg viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" fill="${c.bg}"/><circle cx="80" cy="66" r="46" fill="${c.sea[1]}"/><path d="M52 40q16-14 30-8 4 12-8 18-6 12-16 8-10-6-6-18zM92 58q18-8 28 2 2 16-12 28-14-2-16-14z" fill="${c.land}"/><path d="M60 62Q84 26 108 66" fill="none" stroke="${c.hot}" stroke-width="3.5"/><circle cx="60" cy="62" r="4.5" fill="${c.chip}"/><circle cx="108" cy="66" r="5.5" fill="${c.hot}"/></svg>`;
+  b.append(c.name); b.onclick = () => { dress(k); remember(); dirty = true; }; return b;
+}));
+dress(s.theme);
+$('skin').onclick = () => $('look').showModal(); $('lc').onclick = () => $('look').close(); $('look').onclick = e => { if (e.target === $('look')) $('look').close(); };
+
 // Globe
 const cv = $('globe'), g = cv.getContext('2d'), proj = d3.geoOrthographic().clipAngle(90).precision(0.4), path = d3.geoPath(proj, g), grat = d3.geoGraticule10();
 let W = 0, H = 0, zoom = 1, rot = [-AIR.get(s.from).at[0] + 40, -20], dirty = true, marks = [], hotSet = new Set(), hits = [], fly = null, spin = 0, planeAt = 0, R = 1, padT = 0, padB = 0, born = new Map();
@@ -247,28 +268,28 @@ const draw = t => {
   const [nt, nb] = space(); if (!padB || still.matches) { padT = nt; padB = nb; } padT += (nt - padT) * 0.14; padB += (nb - padB) * 0.14; if (Math.abs(nt - padT) + Math.abs(nb - padB) > 0.5) dirty = true;
   R = Math.max(40, Math.min(W, padB - padT)) * 0.47 * zoom; const cx = W / 2, cy = (padT + padB) / 2, mid = [-rot[0], -rot[1]], cur = sel || peek;
   proj.translate([cx, cy]).scale(R).rotate([rot[0], rot[1]]); g.clearRect(0, 0, W, H);
-  g.fillStyle = '#f7f1e388'; for (const [x, y, r] of stars) g.fillRect((((x * W + rot[0] * 0.7) % W) + W) % W, y * H, r, r);
-  const halo = g.createRadialGradient(cx, cy, R * 0.97, cx, cy, R * 1.14); halo.addColorStop(0, '#7fd0d099'); halo.addColorStop(0.35, '#4fa3ab44'); halo.addColorStop(1, '#4fa3ab00'); g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, R * 1.14, 0, 7); g.fill();
-  const sea = g.createRadialGradient(cx - R * 0.35, cy - R * 0.45, R * 0.1, cx, cy, R); sea.addColorStop(0, '#2f929b'); sea.addColorStop(1, '#0c4550'); g.fillStyle = sea; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
-  g.strokeStyle = '#ffffff12'; g.lineWidth = 1; g.beginPath(); path(grat); g.stroke();
-  g.fillStyle = '#f0e5c9'; g.beginPath(); path(land); g.fill();
+  if (T.star) g.fillStyle = T.star; if (T.star) for (const [x, y, r] of stars) g.fillRect((((x * W + rot[0] * 0.7) % W) + W) % W, y * H, r, r);
+  const halo = g.createRadialGradient(cx, cy, R * 0.97, cx, cy, R * 1.14); halo.addColorStop(0, T.halo + '99'); halo.addColorStop(0.35, T.halo + '33'); halo.addColorStop(1, T.halo + '00'); g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, R * 1.14, 0, 7); g.fill();
+  const sea = g.createRadialGradient(cx - R * 0.35, cy - R * 0.45, R * 0.1, cx, cy, R); sea.addColorStop(0, T.sea[0]); sea.addColorStop(1, T.sea[1]); g.fillStyle = sea; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  g.strokeStyle = T.grid; g.lineWidth = 1; g.beginPath(); path(grat); g.stroke();
+  g.fillStyle = T.land; g.beginPath(); path(land); g.fill();
   if (Date.now() - darkAt > 6e4) shade();
-  g.fillStyle = '#04293a4a'; for (const c of dark) { g.beginPath(); path(c); g.fill(); }
+  g.fillStyle = T.night; for (const c of dark) { g.beginPath(); path(c); g.fill(); }
   // Night side: every small light is an airport
   const la = mid[0] * Math.PI / 180, ph = mid[1] * Math.PI / 180, C = vec(mid), sx = -Math.sin(la), sy = Math.cos(la), n0 = -Math.sin(ph) * Math.cos(la), n1 = -Math.sin(ph) * Math.sin(la), n2 = Math.cos(ph), glow = new Path2D(), dots = new Path2D(), tiny = new Path2D();
   for (const { v, big } of lamps) { if (v[0] * C[0] + v[1] * C[1] + v[2] * C[2] < 0.08 || v[0] * sunV[0] + v[1] * sunV[1] + v[2] * sunV[2] > -0.08) continue; const x = cx + R * (v[0] * sx + v[1] * sy), y = cy - R * (v[0] * n0 + v[1] * n1 + v[2] * n2); if (big) { dots.rect(x - 1.1, y - 1.1, 2.2, 2.2); glow.moveTo(x + 4, y); glow.arc(x, y, 4, 0, 7); } else tiny.rect(x - 0.5, y - 0.5, 1, 1); }
-  g.fillStyle = '#ffd99a26'; g.fill(glow); g.fillStyle = '#ffe3b0'; g.fill(dots); g.fillStyle = '#ffe3b088'; g.fill(tiny);
+  g.fillStyle = T.lamp + '26'; g.fill(glow); g.fillStyle = T.lamp; g.fill(dots); g.fillStyle = T.lamp + '88'; g.fill(tiny);
   const seen = p => d3.geoDistance(p, mid) < 1.48, from = AIR.get(s.from).at;
   const arc = (to, n = 56) => { const i = d3.geoInterpolate(from, to), lift = Math.min(0.32, d3.geoDistance(from, to) * 0.2), out = []; for (let k = 0; k <= n; k++) { const u = k / n, q = i(u), a = proj(q), m = 1 + Math.sin(Math.PI * u) * lift, x = cx + (a[0] - cx) * m, y = cy + (a[1] - cy) * m; out.push([x, y, d3.geoDistance(q, mid) < Math.PI / 2 || Math.hypot(x - cx, y - cy) > R]); } return out; };
   const line = (pts, upTo = 1) => { g.beginPath(); let pen = false; pts.slice(0, Math.ceil(pts.length * upTo)).forEach(([x, y, v]) => { if (v) pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = v; }); g.stroke(); };
-  if (!cur) { g.lineWidth = 1.5; g.strokeStyle = '#ff6a3dcc'; for (const f of marks.slice(0, 3)) line(arc(place(f).at)); }
+  if (!cur) { g.lineWidth = 1.5; g.strokeStyle = T.hot + 'cc'; for (const f of marks.slice(0, 3)) line(arc(place(f).at)); }
   hits = [];
-  for (const f of marks) { const p = place(f).at; if (!seen(p)) continue; const [x, y] = proj(p); hits.push({ f, x, y }); g.beginPath(); const lit = cur ? f.to === cur.to : hotSet.has(f.to); g.arc(x, y, lit ? 5 : 3, 0, 7); g.fillStyle = lit ? '#ff6a3d' : '#0a3a44'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#f7f1e3'; g.stroke(); }
-  if (seen(from)) { const [x, y] = proj(from); g.beginPath(); g.arc(x, y, 7, 0, 7); g.fillStyle = '#f7f1e3'; g.fill(); g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fillStyle = '#06262d'; g.fill(); }
+  for (const f of marks) { const p = place(f).at; if (!seen(p)) continue; const [x, y] = proj(p); hits.push({ f, x, y }); g.beginPath(); const lit = cur ? f.to === cur.to : hotSet.has(f.to); g.arc(x, y, lit ? 5 : 3, 0, 7); g.fillStyle = lit ? T.hot : T.dot; g.fill(); g.lineWidth = 1.5; g.strokeStyle = T.chip; g.stroke(); }
+  if (seen(from)) { const [x, y] = proj(from); g.beginPath(); g.arc(x, y, 7, 0, 7); g.fillStyle = T.chip; g.fill(); g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fillStyle = T.text; g.fill(); }
   if (cur) {
-    const pts = arc(place(cur).at, 90), grow = still.matches ? 1 : Math.max(0, Math.min(1, (t - planeAt) / 1100)); g.lineWidth = 3; g.strokeStyle = '#ff6a3d'; line(pts, grow);
+    const pts = arc(place(cur).at, 90), grow = still.matches ? 1 : Math.max(0, Math.min(1, (t - planeAt) / 1100)); g.lineWidth = 3; g.strokeStyle = T.hot; line(pts, grow);
     const u = still.matches ? 0.5 : grow < 1 ? grow : ((t - planeAt - 1100) / 5000) % 1, k = Math.min(pts.length - 2, Math.floor(u * (pts.length - 1))), a = pts[k], b = pts[k + 1];
-    if (a[2]) { g.save(); g.translate(a[0], a[1]); g.rotate(Math.atan2(b[1] - a[1], b[0] - a[0])); g.fillStyle = '#fff'; g.strokeStyle = '#06262d'; g.lineWidth = 1; g.beginPath(); [[13, 0], [8, -2], [3, -2], [-3, -11], [-6, -11], [-3, -2], [-8, -2], [-11, -6], [-13, -6], [-11, 0], [-13, 6], [-11, 6], [-8, 2], [-3, 2], [-6, 11], [-3, 11], [3, 2], [8, 2]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+    if (a[2]) { g.save(); g.translate(a[0], a[1]); g.rotate(Math.atan2(b[1] - a[1], b[0] - a[0])); g.fillStyle = '#fff'; g.strokeStyle = T.dot; g.lineWidth = 1; g.beginPath(); [[13, 0], [8, -2], [3, -2], [-3, -11], [-6, -11], [-3, -2], [-8, -2], [-11, -6], [-13, -6], [-11, 0], [-13, 6], [-11, 6], [-8, 2], [-3, 2], [-6, 11], [-3, 11], [3, 2], [8, 2]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   }
   // Price labels, cheapest first, only where there's room
   const boxes = [], show = sel ? hits.filter(h => h.f.to === sel.to).map(h => ({ ...h, f: sel })) : peek ? [...hits].sort((a, b) => (b.f.to === peek.to) - (a.f.to === peek.to)).map(h => (h.f.to === peek.to ? { ...h, f: peek } : h)) : hits, now = new Set();
@@ -282,7 +303,7 @@ const draw = t => {
     if (boxes.some(b => x < b.x + b.w + 4 && x + w + 4 > b.x && y < b.y + 30 && y + 30 > b.y)) continue;
     if (x + w > W - 72 && y + 26 > H - (phone() ? 100 : 190)) continue;
     boxes.push({ x, y, w }); now.add(h.f.to); if (!born.has(h.f.to)) born.set(h.f.to, t); const age = still.matches ? 1 : Math.max(0, Math.min(1, (t - born.get(h.f.to)) / 240)); if (age < 1) dirty = true; g.globalAlpha = age; h.box = { x, y, w }; const hit = hits.find(q => q.f.to === h.f.to); if (hit) hit.box = h.box;
-    g.fillStyle = hot ? '#ff6a3d' : '#f7f1e3'; g.beginPath(); g.roundRect(x, y, w, 26, 13); g.fill(); g.fillStyle = hot ? '#2b0d02' : '#06262d';
+    g.fillStyle = hot ? T.hot : T.chip; g.beginPath(); g.roundRect(x, y, w, 26, 13); g.fill(); g.fillStyle = hot ? T.on : T.text;
     g.font = '500 13px "Instrument Sans",sans-serif'; g.fillText(name, x + 10, y + 13.5); g.font = '700 13px "Instrument Sans",sans-serif'; g.fillText(price, x + a + 15, y + 13.5); g.globalAlpha = 1;
   }
   for (const k of born.keys()) if (!now.has(k)) born.delete(k);
