@@ -39,7 +39,7 @@ h1 button{all:unset;cursor:pointer;border-bottom:3px solid var(--hot)}h1 button:
 <section id="stage"><canvas id="globe" role="img" aria-label="Globe showing the cheapest places to fly. The same places are in the list."></canvas>
 <div id="hd"><header><b>Fernweh</b><span id="mode" hidden></span><select id="cur" aria-label="Currency"><option>EUR</option><option>INR</option><option>USD</option><option>GBP</option></select><button id="skin" aria-label="Change theme" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button></header>
 <h1>Leave <button id="from" aria-haspopup="dialog">Berlin</button> <span id="h1b"></span></h1><p id="near" class="dim" role="status"></p></div>
-<div id="tools"><button id="loc" aria-label="Use my location"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div></section>
+<div id="tools"><button type="button" class="abtn" popovertarget="aboutapp" aria-label="About Fernweh" title="About Fernweh"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.600v.1"/></svg></button><button id="loc" aria-label="Use my location"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div></section>
 
 <style>
 #side{position:relative;z-index:2;margin-top:max(calc(64svh - 32px),398px);background:var(--bg);border-radius:32px 32px 0 0;border-top:1px solid var(--line);box-shadow:0 -24px 60px #03161b99;padding:10px 20px 56px;display:grid;gap:30px;align-content:start}
@@ -72,7 +72,7 @@ h1 button{all:unset;cursor:pointer;border-bottom:3px solid var(--hot)}h1 button:
 <div id="bud"><div class="bt"><label for="max">Budget</label><span id="bv"></span></div><div id="hist" aria-hidden="true"></div><input type="range" id="max" min="1" max="24" value="24"></div>
 <section><div id="reg" role="group" aria-label="Region"></div><div class="lh"><h2 id="count" aria-live="polite"></h2><select id="sort" aria-label="Sort by"><option value="price">Cheapest</option><option value="km">Farthest for the money</option><option value="soon">Leaving soonest</option></select></div><p class="fine" id="note" style="margin:4px 0 14px"></p><ol id="list"></ol><button class="ghost" id="more" hidden>Show more</button></section>
 <p class="fine">Bags and seats often cost extra. The booking site has the final price. The dark side of the globe is where it's night right now, and each small light there is an airport.</p>
-<footer class="fine" style="margin-top:14px;padding-bottom:12px">Created by <b style="color:var(--ink);font-weight:600">Pranay Ninawe</b></footer>
+<footer class="fine" style="margin-top:14px;padding-bottom:12px">Created by <b style="color:var(--ink);font-weight:600">Pranay Ninawe</b> <button type="button" class="alink" popovertarget="aboutapp">About Fernweh</button></footer>
 </main>
 
 <style>
@@ -94,4 +94,36 @@ dialog{border:0;padding:0;color:var(--ink);background:var(--up);max-width:none;m
 <dialog id="pick" aria-label="Choose where you leave from"><div class="lh"><h2>Leaving from</h2><button class="ghost" id="pc">Close</button></div><input id="q" type="text" autocomplete="off" placeholder="City or airport code" aria-label="City or airport code"><button class="ghost" id="here">Use my location</button><ul id="res"></ul></dialog>
 <dialog id="look" aria-label="Theme"><div class="lh"><h2>Theme</h2><button class="ghost" id="lc">Close</button></div><div id="looks"></div></dialog>
 <aside id="sheet" aria-label="Flight details" tabindex="-1"></aside>
-<script src="vendor/d3-array.min.js"></script><script src="vendor/d3-geo.min.js"></script><script src="vendor/topojson-client.min.js"></script><script src="app.js"></script></body></html>
+<script src="vendor/d3-array.min.js"></script><script src="vendor/d3-geo.min.js"></script><script src="vendor/topojson-client.min.js"></script><script src="app.js"></script><!-- About page. Opens without any script, through the popover attribute. -->
+<style>
+.abtn{all:unset;pointer-events:auto;box-sizing:border-box;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;cursor:pointer;color:inherit;flex:none}.abtn svg{display:block}
+.alink{all:unset;box-sizing:border-box;display:inline-block;cursor:pointer;margin-left:12px;padding:10px 0;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.abtn:focus-visible,.alink:focus-visible,#aboutapp button:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+html:has(#aboutapp:popover-open){overflow:hidden}
+#aboutapp{--ab:var(--up);--ai:var(--ink);--am:var(--dim);--al:var(--line);--cov:var(--hot);--coi:var(--on);--num:var(--ink);--nui:var(--bg);--hf:"Instrument Sans",system-ui,sans-serif;--hw:650;--hs:clamp(46px,13vw,70px);box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(640px,100%);max-width:none;height:100dvh;max-height:none;padding:0;border:0;overflow:auto;overscroll-behavior:contain;background:var(--ab);color:var(--ai);text-align:left;text-shadow:none;line-height:1.55;font-size:17px;z-index:99}
+#aboutapp::backdrop{background:#000a}
+#aboutapp *{box-sizing:border-box}
+#aboutapp .x{all:unset;border:1px solid var(--al);box-sizing:border-box;position:sticky;top:max(12px,env(safe-area-inset-top));z-index:2;float:right;margin:12px 14px -56px 0;width:44px;height:44px;border-radius:50%;background:var(--ab);color:var(--ai);display:grid;place-items:center;cursor:pointer;box-shadow:0 1px 6px #0003}
+#aboutapp .cover{background:var(--cov);color:var(--coi);padding:max(72px,calc(env(safe-area-inset-top) + 60px)) 24px 30px}
+#aboutapp .cover h2{margin:0;padding-right:20px;color:inherit;font-family:var(--hf);font-weight:var(--hw);font-size:var(--hs);line-height:1;letter-spacing:-.02em;text-align:left;text-wrap:balance}
+#aboutapp .cover p{margin:16px 0 0;max-width:34ch;color:inherit;font-size:20px;line-height:1.4;font-weight:500}
+#aboutapp .txt{padding:8px 24px 44px}
+#aboutapp h3{margin:28px 0 6px;color:inherit;font-family:var(--hf);font-weight:var(--hw);font-size:26px;line-height:1.15;letter-spacing:-.01em}
+#aboutapp .txt p{margin:0;max-width:60ch;color:inherit;font-size:17px;line-height:1.55}
+#aboutapp ol{list-style:none;margin:14px 0 0;padding:0;counter-reset:s}
+#aboutapp li{counter-increment:s;display:grid;grid-template-columns:36px 1fr;gap:0 14px;margin:0;padding:14px 0;border-top:1px solid var(--al);max-width:none}#aboutapp li:first-child{border-top:0}
+#aboutapp li::before{content:counter(s);grid-row:1/3;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--num);color:var(--nui);font-weight:700;font-size:17px;line-height:1}
+#aboutapp li strong{font-weight:650;font-size:18px}#aboutapp li span{grid-column:2;color:var(--am);display:block}#aboutapp li b{color:var(--ai);font-weight:600}
+#aboutapp .txt .small{margin-top:10px;color:var(--am);font-size:16px}#aboutapp .small b{color:var(--ai)}#aboutapp .txt .sig{margin-top:30px;padding-top:18px;border-top:1px solid var(--al);color:var(--am)}#aboutapp .sig b{color:var(--ai)}
+@media(min-width:700px){#aboutapp{height:fit-content;max-height:88vh;border-radius:22px}}
+@media(prefers-reduced-motion:no-preference){#aboutapp:popover-open{animation:abin .28s cubic-bezier(.2,.8,.2,1)}@keyframes abin{from{opacity:0;transform:translateY(18px)}}}
+#tools .abtn{display:grid;width:48px;height:48px;border:1px solid var(--line);background:var(--up);color:var(--ink)}
+</style>
+<div id="aboutapp" popover role="dialog" aria-labelledby="aboutapp-t"><button type="button" class="x" popovertarget="aboutapp" popovertargetaction="hide" aria-label="Close" autofocus><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<div class="cover"><h2 id="aboutapp-t">Fernweh</h2><p>Spin the globe and see the cheapest places to fly from your city. “Fernweh” is German for longing to be somewhere far away.</p></div>
+<div class="txt"><h3>Why we built it</h3><p>Most flight sites ask where you want to go. Often you only know that you want to get away, and what you can spend. We wanted to start from there.</p>
+<h3>The problem it solves</h3><p>Finding a cheap trip means checking one city and one date after another. Fernweh turns it around: it shows where you can go for your money, all over the world, at one glance.</p>
+<h3>How to use it</h3><ol><li><strong>Choose where you leave from</strong><span>Tap the city name at the top, or use your location.</span></li><li><strong>Say what suits you</strong><span>Pick a month, trip length, budget and region.</span></li><li><strong>Look around</strong><span>Turn the globe or scroll the list. No idea? Tap <b>Surprise me</b>.</span></li><li><strong>Open a place</strong><span>See the dates and price, then continue to the booking site.</span></li></ol>
+<h3>Good to know</h3><p class="small">Fares are the cheapest that other travellers found recently. They aren’t live, so the booking site has the final price, and bags or seats often cost extra. If you see <b>Sample fares</b> at the top, the prices are made up.</p>
+<p class="sig">Created by <b>Pranay Ninawe</b></p></div></div>
+</body></html>
