@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="Pranay Ninawe">
 <title>Fernweh</title>
 <meta name="claude:search" content="A cheap flight finder with a globe you can spin. Pick a departure city, month and budget, and see the cheapest places to fly on the globe and in a ranked list, with a price check and booking links. Swipe trip ideas and the globe flies there. Deep ocean look with a cream and orange globe. Also: fly anywhere search, fare map, flight deals explorer.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -72,6 +72,7 @@ h1 button{all:unset;cursor:pointer;border-bottom:3px solid var(--hot)}h1 button:
 <div id="bud"><div class="bt"><label for="max">Budget</label><span id="bv"></span></div><div id="hist" aria-hidden="true"></div><input type="range" id="max" min="1" max="24" value="24"></div>
 <section><div id="reg" role="group" aria-label="Region"></div><div class="lh"><h2 id="count" aria-live="polite"></h2><select id="sort" aria-label="Sort by"><option value="price">Cheapest</option><option value="km">Farthest for the money</option><option value="soon">Leaving soonest</option></select></div><p class="fine" id="note" style="margin:4px 0 14px"></p><ol id="list"></ol><button class="ghost" id="more" hidden>Show more</button></section>
 <p class="fine">Bags and seats often cost extra. The booking site has the final price. The dark side of the globe is where it's night right now, and each small light there is an airport.</p>
+<footer class="fine" style="margin-top:14px;padding-bottom:12px">Created by <b style="color:var(--ink);font-weight:600">Pranay Ninawe</b></footer>
 </main>
 
 <style>
