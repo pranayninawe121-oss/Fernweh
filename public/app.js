@@ -330,8 +330,8 @@ const check = async (f, b, box) => {
 
 // Light and dark. The page colours are in index.html, the map colours here.
 const LOOKS = {
-  light: { bg: '#ffd3dc', sea: '#6db9e3', grid: '#ffffff59', shore: ['#7fc3e8', '#97cfed', '#b4ddf3'], land: ['#ff9185', '#ffc648', '#7fcb9c', '#bba6f0', '#f8a9d2', '#cfdc62'], edge: '#ffffff', coast: '#24507a', halo: '#ffffff', ink: '#1b2350', hot: '#b80f45' },
-  dark: { bg: '#2b1c4d', sea: '#2a5aa8', grid: '#ffffff1f', shore: ['#3365b3', '#3e72c0', '#4d82cf'], land: ['#d9665f', '#d99a2b', '#4b9f74', '#8b74d1', '#c9709f', '#98a83c'], edge: '#1a1636', coast: '#141230', halo: '#1a1636', ink: '#ffffff', hot: '#ffd36b' },
+  light: { bg: '#e3e7fc', sea: '#6db9e3', grid: '#ffffff59', shore: ['#7fc3e8', '#97cfed', '#b4ddf3'], land: ['#ff8f76', '#ffc648', '#90cd7c', '#bba6f0', '#62cfc4', '#dde266'], edge: '#ffffff', coast: '#24507a', halo: '#ffffff', ink: '#1b2350', hot: '#b80f45' },
+  dark: { bg: '#2b1c4d', sea: '#2a5aa8', grid: '#ffffff1f', shore: ['#3365b3', '#3e72c0', '#4d82cf'], land: ['#d9665f', '#d99a2b', '#5b9c4c', '#8b74d1', '#2f9d95', '#98a83c'], edge: '#1a1636', coast: '#141230', halo: '#1a1636', ink: '#ffffff', hot: '#ffd36b' },
 };
 let T;
 const dress = k => {
