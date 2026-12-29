@@ -31,22 +31,20 @@ if (target) s.trip = target.back ? 'return' : 'one';
 const remember = () => { try { localStorage.setItem('fernweh', JSON.stringify(guest ? { ...kept, theme: s.theme } : { ...s, month: '' })); } catch {} };
 const money = v => new Intl.NumberFormat('en-GB', { style: 'currency', currency: s.cur, maximumFractionDigits: 0 }).format(v);
 
-let AIR, land, lands, borders, tone = {}, failed = false;
+let AIR, land, borders, failed = false;
 try {
   const [a, l, c] = await Promise.all(['airports.json', 'land.json', 'countries.json'].map(async u => { const r = await fetch(u); if (!r.ok) throw 0; return r.json(); }));
   AIR = new Map(a.map(([code, city, cc, lat, lon, region, size, name]) => [code, { code, city, cc, at: [lon, lat], region, size, name }]));
   land = topojson.feature(l, l.objects.land);
-  // Six colours, never the same for two neighbours, as in a printed atlas
-  const all = topojson.feature(c, c.objects.countries).features;
-  for (const f of all) if (f.id) tone[f.id] = f.properties.c;
-  lands = Array.from({ length: 6 }, (_, i) => ({ type: 'FeatureCollection', features: all.filter(f => f.properties.c === i) }));
   borders = topojson.mesh(c, c.objects.countries, (x, y) => x !== y);
 } catch { $('count').textContent = 'The map did not load. Please reload the page.'; return; }
 if (!AIR.has(s.from)) s.from = 'BER';
 if (target && !AIR.has(target.to)) target = null;
 const country = p => { try { return countries.of(p.cc); } catch { return p.cc; } };
-const tint = (e, p) => { e.style.setProperty('--c', `var(--c${tone[p.cc] ?? (p.cc.charCodeAt(0) + p.cc.charCodeAt(1)) % 6})`); return e; }; // small islands aren't on the map
-const heat = u => `var(--h${u < 0.25 ? 0 : u < 0.5 ? 1 : u < 0.75 ? 2 : 3})`; // cheap to dear
+const icon = (name, cls = '') => { const n = 'http://www.w3.org/2000/svg', v = document.createElementNS(n, 'svg'), k = document.createElementNS(n, 'use'); v.setAttribute('class', `i ${cls}`); v.setAttribute('aria-hidden', 'true'); k.setAttribute('href', `#i-${name}`); v.append(k); return v; };
+// A satellite picture of a place: the globe's own texture, moved and scaled so the place is in the middle
+const view = (e, p, w, h, degrees) => { const S = w * 360 / degrees, sx = S * Math.max(0.35, Math.cos(p.at[1] * Math.PI / 180)), sy = S / 2; e.style.backgroundSize = `${sx}px ${sy}px`; e.style.backgroundPosition = `${w / 2 - (p.at[0] + 180) / 360 * sx}px ${Math.min(0, Math.max(h - sy, h / 2 - (90 - p.at[1]) / 180 * sy))}px`; return e; };
+const picture = (p, w, h, degrees) => { const e = view(el('span', 'sat'), p, w, h, degrees); e.append(el('span', 'dot')); return e; };
 const km = p => Math.round(d3.geoDistance(AIR.get(s.from).at, p.at) * 6371);
 
 // Sample fares: made up from distance, shown until a fare key is set
@@ -143,7 +141,7 @@ const bins = () => {
   const v = best(fares.filter(f => fits(f, false))).map(f => f.price).sort((a, b) => a - b);
   top = v.length ? v[Math.floor((v.length - 1) * 0.94)] * 1.05 : 0;
   const n = Array(24).fill(0); for (const x of v) n[Math.min(23, Math.floor(x / (top || 1) * 24))]++;
-  const m = Math.max(1, ...n); $('hist').replaceChildren(...n.map((c, k) => { const i = el('i'); i.style.height = `${c / m * 100}%`; i.style.setProperty('--c', heat(k / 24)); return i; }));
+  const m = Math.max(1, ...n); $('hist').replaceChildren(...n.map(c => { const i = el('i'); i.style.height = `${c / m * 100}%`; return i; }));
 };
 // The headline price counts to its new value
 let shown = 0, rolling = 0;
@@ -159,7 +157,7 @@ const months = () => {
   const v = Object.values(low), hi = Math.max(1, ...v), lo = Math.min(...v), keep = $('mon').scrollLeft;
   const list = [['', 'Any', lo], ...Array.from({ length: 11 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() + i, 1), k = iso(d).slice(0, 7); return [k, d.toLocaleDateString('en-GB', { month: 'short' }), low[k]]; })];
   $('mon').replaceChildren(...list.map(([k, name, p]) => {
-    const has = p > 0 && isFinite(p), b = el('button', k && p === lo ? 'low' : ''), bar = el('span', 'bar'); bar.style.height = has ? `${Math.max(14, p / hi * 100)}%` : '3px'; if (has) bar.style.setProperty('--c', heat(hi > lo ? (p - lo) / (hi - lo) : 0));
+    const has = p > 0 && isFinite(p), b = el('button', k && p === lo ? 'low' : ''), bar = el('span', 'bar'); bar.style.height = has ? `${Math.max(14, p / hi * 100)}%` : '6px';
     b.setAttribute('aria-pressed', k === s.month); b.append(el('span', '', has ? money(p) : ''), bar, el('span', '', name));
     b.onclick = () => { if (k === s.month) return; s.month = k; for (const c of $('mon').children) c.setAttribute('aria-pressed', c === b); limitN = 12; anyPrice(); load(); }; return b;
   })); $('mon').scrollLeft = keep;
@@ -173,13 +171,13 @@ const render = () => {
   const by = { price: (a, b) => a.price - b.price, km: (a, b) => a.price / km(place(a)) - b.price / km(place(b)), soon: (a, b) => a.out.localeCompare(b.out) || a.price - b.price };
   const cheap = [...deals].sort(by.price); hotSet = new Set(cheap.slice(0, 3).map(f => f.to)); marks = cheap;
   deals.sort(by[s.sort] || by.price);
-  $('from').textContent = AIR.get(s.from).city; $('h1r').textContent = s.region === 'Anywhere' ? 'anywhere' : s.region === 'Americas' ? 'the Americas' : s.region;
+  $('h1c').textContent = $('fromn').textContent = AIR.get(s.from).city; for (const b of document.querySelectorAll('[data-for]')) b.textContent = $(b.dataset.for).selectedOptions[0]?.textContent || ''; $('go').lastChild.textContent = loading || failed || !deals.length ? 'See results' : `Show ${deals.length} place${deals.length > 1 ? 's' : ''}`; $('h1r').textContent = s.region === 'Anywhere' ? 'anywhere' : s.region === 'Americas' ? 'the Americas' : s.region;
   roll(cheap[0]?.price || 0);
   if (!loading) $('count').textContent = failed ? 'No fares loaded' : deals.length ? `${deals.length} place${deals.length > 1 ? 's' : ''}` : 'Nothing fits yet';
   if (!deals.length && !failed && !loading) $('list').replaceChildren(el('p', 'dim', 'Try a higher budget, another month or fewer filters.'));
   else $('list').replaceChildren(...deals.slice(0, limitN).map(f => {
-    const p = place(f), li = el('li', hotSet.has(f.to) ? 'top' : ''), b = tint(el('button'), p);
-    b.append(el('span', 'c', `${p.city}, ${country(p)}`), el('span', 'p', money(f.price)), el('span', 'm', f.back ? `${nice(f.out)} to ${nice(f.back)}` : nice(f.out)), el('span', 'm r', s.sort === 'km' ? `${km(p).toLocaleString('en-GB')} km` : stopsText(Math.max(f.stops, f.stopsBack))));
+    const p = place(f), li = el('li', hotSet.has(f.to) ? 'top' : ''), b = el('button'), rank = cheap.indexOf(f);
+    b.append(picture(p, 88, 80, 16), el('span', 'c', p.city), el('span', 'p', money(f.price)), el('span', 'm', `${country(p)}, ${stopsText(Math.max(f.stops, f.stopsBack)).toLowerCase()}`), s.sort === 'km' ? el('span', 'tag', `${km(p).toLocaleString('en-GB')} km`) : rank < 3 ? el('span', 'tag g', rank ? 'Top 3 price' : 'Cheapest') : el('span'), el('span', 'm', f.back ? `${nice(f.out)} to ${nice(f.back)}` : nice(f.out)));
     b.onclick = () => open(f); b.onpointerenter = e => { if (e.pointerType === 'mouse') look(f); }; li.append(b); return li;
   }));
   if (failed) { const b = el('button', 'main', 'Try again'); b.onclick = load; $('list').replaceChildren(b); }
@@ -192,16 +190,16 @@ const sunny = f => { const p = place(f), d = day(f.out), sun = 23.4 * Math.sin(2
 const suggest = () => {
   const pool = fares.filter(f => fits(f, false) && km(place(f)) > 150), used = new Set(), soon = iso(new Date(Date.now() + 30 * 864e5)), cards = [];
   const kinds = [
-    ['Quick break', f => km(place(f)) < 1600 && !f.stops && (!f.back || nights(f) <= 4)],
-    ['Leaving within a month', f => f.out <= soon],
-    ['Likely warm', sunny],
-    ['Far for the money', f => km(place(f)) > 4000, f => f.price / km(place(f))],
-    ['Close by', f => km(place(f)) < 900],
+    ['Quick break', 'bolt', f => km(place(f)) < 1600 && !f.stops && (!f.back || nights(f) <= 4)],
+    ['Leaving soon', 'clock', f => f.out <= soon],
+    ['Likely warm', 'sun', sunny],
+    ['Far for the money', 'globe', f => km(place(f)) > 4000, f => f.price / km(place(f))],
+    ['Close by', 'pin', f => km(place(f)) < 900],
   ];
-  for (const [name, ok, rank = f => f.price] of kinds) {
+  for (const [name, sign, ok, rank = f => f.price] of kinds) {
     const f = pool.filter(f => ok(f) && !used.has(place(f).city)).sort((a, b) => rank(a) - rank(b))[0]; if (!f) continue;
-    const p = place(f), b = tint(el('button'), p); used.add(p.city);
-    b.append(el('span', 'w', name), el('span', 'c', p.city), el('span', 'p', money(f.price)), el('span', 'm', f.back ? `${nice(f.out)}, ${nights(f)} night${nights(f) === 1 ? '' : 's'}` : nice(f.out))); b.onclick = () => open(f); b.fare = f; cards.push(b);
+    const p = place(f), b = el('button'), pic = picture(p, 232, 136, 26), w = el('span', 'w', name); w.prepend(icon(sign)); pic.append(w); used.add(p.city);
+    b.append(pic, el('span', 'c', p.city), el('span', 'p', money(f.price)), el('span', 'm', f.back ? `${nice(f.out)}, ${nights(f)} night${nights(f) === 1 ? '' : 's'}` : nice(f.out))); b.onclick = () => open(f); b.fare = f; cards.push(b);
   }
   $('sug').hidden = !cards.length; $('sh').textContent = `Ideas from ${AIR.get(s.from).city}`; $('ideas').replaceChildren(...cards); $('ideas').scrollLeft = 0; card = 0; cards[0]?.classList.add('on');
 };
@@ -209,7 +207,7 @@ const suggest = () => {
 let card = 0, settle = 0;
 const look = (f, go) => { if (sel) return; peek = f; planeAt = performance.now(); dirty = true; if (go) flyRoute(f); };
 $('ideas').addEventListener('scroll', () => { clearTimeout(settle); settle = setTimeout(() => {
-  const all = [...$('ideas').children], i = Math.min(all.length - 1, Math.round($('ideas').scrollLeft / (all[0]?.offsetWidth || 1))); if (i < 0 || i === card) return;
+  const all = [...$('ideas').children], i = Math.min(all.length - 1, Math.round($('ideas').scrollLeft / 246)); if (i < 0 || i === card) return;
   card = i; all.forEach((c, k) => c.classList.toggle('on', k === i)); look(all[i].fare, true);
 }, 90); }, { passive: true });
 
@@ -254,7 +252,7 @@ const cash = (v, cur) => new Intl.NumberFormat('en-GB', { style: 'currency', cur
 const drawSaved = () => {
   $('kept').hidden = !saved.length;
   $('saved').replaceChildren(...saved.map(w => {
-    const li = el('li'), b = tint(el('button', 'go'), AIR.get(w.to)), x = el('button', 'rm', '×'), city = AIR.get(w.to).city, d = Math.round((w.now || 0) - w.price), gone = w.out < today();
+    const li = el('li'), b = el('button', 'go'), x = el('button', 'rm', '×'), city = AIR.get(w.to).city, d = Math.round((w.now || 0) - w.price), gone = w.out < today();
     const news = gone ? 'Already left' : w.now ? (d ? `${cash(Math.abs(d), w.cur)} ${d < 0 ? 'less' : 'more'} than when you saved it` : 'Same price as when you saved it') : w.now === 0 ? `Not seen lately. It was ${cash(w.price, w.cur)}` : w.now === null ? 'Couldn\'t check the price' : `${cash(w.price, w.cur)} when you saved it`;
     b.append(el('span', 'c', `${AIR.get(w.from).city} to ${city}`), el('span', 'p', w.now && !gone ? cash(w.now, w.cur) : ''), el('span', 'm', w.back ? `${nice(w.out)} to ${nice(w.back)}` : nice(w.out)), el('span', `m${w.now && d < 0 && !gone ? ' down' : ''}`, news));
     b.disabled = gone; b.onclick = () => { target = { ...w }; const trip = w.back ? 'return' : 'one'; if (s.from === w.from && s.cur === w.cur && s.trip === trip && !failed && !loading) return showTarget(); if (s.from !== w.from) { if (!guest) kept = { ...s, month: '' }; guest = true; } s.from = w.from; s.cur = $('cur').value = w.cur; s.trip = $('trip').value = trip; s.month = ''; anyPrice(); load(); };
@@ -279,15 +277,15 @@ const closeSheet = () => { $('sheet').classList.remove('open'); $('sheet').style
 const open = (f, keepView, hint) => {
   const p = place(f), o = AIR.get(s.from), first = !keepView; sel = f;
   const x = el('button', '', '×'); x.id = 'x'; x.setAttribute('aria-label', 'Close'); x.onclick = closeSheet;
-  const head = el('div', 'grip'); let gy = null, dy = 0; const sh = $('sheet');
+  const wide = phone() ? Math.min(innerWidth, 500) : 500, head = view(el('div', 'grip sat'), p, wide, phone() ? 148 : 240, 34); let gy = null, dy = 0; const sh = $('sheet');
   head.onpointerdown = e => { if (e.target === x) return; gy = e.clientY; dy = 0; head.setPointerCapture(e.pointerId); sh.classList.add('drag'); }; head.onpointermove = e => { if (gy === null) return; dy = Math.max(0, e.clientY - gy); sh.style.transform = `translateY(${dy}px)`; };
   head.onpointerup = head.onpointercancel = () => { if (gy === null) return; gy = null; sh.classList.remove('drag'); if (dy > 80) closeSheet(); else sh.style.transform = ''; };
-  head.append(el('h2', '', p.city), el('p', 'dim', `${country(p)}, ${km(p).toLocaleString('en-GB')} km away`), x);
+  head.append(el('span', 'dot'), el('h2', '', p.city), el('p', 'dim', `${country(p)}, ${km(p).toLocaleString('en-GB')} km away`), x);
   const leg = el('div', 'leg'), side = (c, t) => { const d = el('div', '', c); d.append(el('span', '', t)); return d; };
-  leg.append(side(f.fromA || s.from, o.city), el('i'), side(f.toA || f.to, p.city));
-  const price = el('div', 'fare'); tint($('sheet'), p); price.append(el('div', 'big', money(f.price)), el('p', 'dim', `${f.back ? 'Return' : 'One way'}, one adult${isSample ? '. Sample price, not a real offer' : ', seen in the last two days'}`));
+  const way = el('i'); way.append(icon('plane')); leg.append(side(f.fromA || s.from, o.city), way, side(f.toA || f.to, p.city));
+  const fare = el('div', 'fare box'), price = el('div'); fare.append(price, leg); price.append(el('div', 'big', money(f.price)), el('p', 'dim', `${f.back ? 'Return' : 'One way'}, one adult${isSample ? '. Sample price, not a real offer' : ', seen in the last two days'}`));
   const when = el('dl', 'facts');
-  for (const [k, v] of [['Dates', f.back ? `${nice(f.out)} to ${nice(f.back)}` : nice(f.out)], ['Stay', f.back && `${nights(f)} night${nights(f) === 1 ? '' : 's'}`], ['Stops', f.back && f.stops !== f.stopsBack ? `${stopsText(f.stops)} there, ${stopsText(f.stopsBack).toLowerCase()} back` : stopsText(f.stops)], ['Flight there', hours(f.mins)], ['Airline', f.air && (AIRLINES[f.air] || f.air)]]) if (v) { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); when.append(d); }
+  for (const [k, sign, v] of [['Dates', 'when', f.back ? `${nice(f.out)} to ${nice(f.back)}` : nice(f.out)], ['Stay', 'stay', f.back && `${nights(f)} night${nights(f) === 1 ? '' : 's'}`], ['Stops', 'direct', f.back && f.stops !== f.stopsBack ? `${stopsText(f.stops)} there, ${stopsText(f.stopsBack).toLowerCase()} back` : stopsText(f.stops)], ['Flight there', 'clock', hours(f.mins)], ['Airline', 'airline', f.air && (AIRLINES[f.air] || f.air)]]) if (v) { const d = el('div'); d.append(icon(sign), el('dt', '', k), el('dd', '', v)); when.append(d); }
   const chk = el('div'); chk.id = 'chk'; chk.hidden = true; chk.setAttribute('role', 'status');
   const row = el('div', 'row');
   if (canCheck) { const b = el('button', 'main', 'Check price now'); b.onclick = () => check(f, b, chk); row.append(b); }
@@ -299,12 +297,12 @@ const open = (f, keepView, hint) => {
     k.onclick = () => { if (saved.some(w => same(w, f))) saved = saved.filter(w => !same(w, f)); else saved = [{ from: s.from, to: f.to, out: f.out, back: f.back, cur: s.cur, price: f.price, now: f.price }, ...saved].slice(0, 12); keep(); label(); };
     label(); sb.onclick = () => share(sb, f); row.append(k, sb);
   }
-  const parts = [head, price, leg, row, chk, when], old = $('alt')?.lastChild?.scrollLeft || 0;
+  const parts = [head, fare, row, chk, when], old = $('alt')?.lastChild?.scrollLeft || 0;
   const others = fares.filter(g => g.to === f.to && fits(g)).sort((a, b) => a.price - b.price).slice(0, 14).sort((a, b) => a.out.localeCompare(b.out));
   let strip;
   if (others.length > 1) {
-    const alt = el('div'), hi = Math.max(...others.map(g => g.price)), lo = Math.min(...others.map(g => g.price)); strip = el('div'); alt.id = 'alt'; alt.append(el('h3', '', 'Other dates'), strip);
-    for (const g of others) { const b = el('button'), i = el('i'); i.style.height = `${Math.max(16, g.price / hi * 100)}%`; i.style.setProperty('--c', heat(hi > lo ? (g.price - lo) / (hi - lo) : 0)); b.setAttribute('aria-pressed', g === f); b.setAttribute('aria-label', `${nice(g.out)}${g.back ? ` to ${nice(g.back)}` : ''}, ${money(g.price)}`); b.append(el('span', '', money(g.price)), i, el('span', '', day(g.out).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))); b.onclick = () => open(g, true); strip.append(b); }
+    const alt = el('div'), hi = Math.max(...others.map(g => g.price)), lo = Math.min(...others.map(g => g.price)); strip = el('div'); alt.id = 'alt'; alt.className = 'box'; alt.append(el('h3', '', 'Other dates'), strip);
+    for (const g of others) { const b = el('button'), i = el('i'); i.style.height = `${Math.max(16, g.price / hi * 100)}%`; if (g.price === lo) b.className = 'low'; b.setAttribute('aria-pressed', g === f); b.setAttribute('aria-label', `${nice(g.out)}${g.back ? ` to ${nice(g.back)}` : ''}, ${money(g.price)}`); b.append(el('span', '', money(g.price)), i, el('span', '', day(g.out).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))); b.onclick = () => open(g, true); strip.append(b); }
     parts.push(alt);
   }
   $('sheet').replaceChildren(...parts); if (first) $('sheet').scrollTop = 0; $('sheet').classList.add('open'); document.body.classList.add('sel'); if (strip) { strip.scrollLeft = old; if (first) { const on = strip.querySelector('[aria-pressed=true]'); strip.scrollLeft = on.offsetLeft - strip.offsetLeft - 100; } } $('sheet').focus({ preventScroll: true });
@@ -330,8 +328,8 @@ const check = async (f, b, box) => {
 
 // Light and dark. The page colours are in index.html, the map colours here.
 const LOOKS = {
-  light: { bg: '#e3e7fc', sea: '#6db9e3', grid: '#ffffff59', shore: ['#7fc3e8', '#97cfed', '#b4ddf3'], land: ['#ff8f76', '#ffc648', '#90cd7c', '#bba6f0', '#62cfc4', '#dde266'], edge: '#ffffff', coast: '#24507a', halo: '#ffffff', ink: '#1b2350', hot: '#b80f45' },
-  dark: { bg: '#2b1c4d', sea: '#2a5aa8', grid: '#ffffff1f', shore: ['#3365b3', '#3e72c0', '#4d82cf'], land: ['#d9665f', '#d99a2b', '#5b9c4c', '#8b74d1', '#2f9d95', '#98a83c'], edge: '#1a1636', coast: '#141230', halo: '#1a1636', ink: '#ffffff', hot: '#ffd36b' },
+  light: { bg: '#0b2f9e', sea: '#2a7fd6', land: '#7fb069', night: 0 },
+  dark: { bg: '#050a1d', sea: '#173c80', land: '#48663f', night: 1 },
 };
 let T;
 const dress = k => {
@@ -342,12 +340,13 @@ dress(s.theme);
 $('skin').onclick = () => { dress(s.theme === 'dark' ? 'light' : 'dark'); remember(); dirty = true; };
 
 // Globe
-const cv = $('globe'), g = cv.getContext('2d'), proj = d3.geoOrthographic().clipAngle(90).precision(0.4), path = d3.geoPath(proj, g), grat = d3.geoGraticule10();
 let W = 0, H = 0, zoom = 1, rot = [-AIR.get(s.from).at[0] + 40, -20], dirty = true, marks = [], hotSet = new Set(), hits = [], fly = null, spin = 0, planeAt = 0, R = 1, padT = 0, padB = 0, born = new Map();
+const cv = $('globe'), g = cv.getContext('2d'), proj = d3.geoOrthographic().clipAngle(90).precision(0.4), path = d3.geoPath(proj, g), chip = { bg: '#ffffff', ink: '#0e1a3c', best: '#0a7a4b', hot: '#ffc53d' };
+const earth = window.makeEarth?.($('gl'), () => { dirty = true; });
 const flyRoute = f => { const a = AIR.get(s.from).at, b = place(f).at, d = d3.geoDistance(a, b); flyTo(d3.geoInterpolate(a, b)(0.55), Math.max(1, Math.min(4.5, 0.95 / Math.max(0.1, d)))); };
 const size = () => { const b = cv.getBoundingClientRect(), r = Math.min(2, devicePixelRatio || 1); W = b.width; H = b.height; cv.width = W * r; cv.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); dirty = true; };
 const ro = new ResizeObserver(size); ro.observe(cv); ro.observe($('hd'));
-const space = () => (phone() && sel ? [64, innerHeight * 0.4] : [$('hd').offsetHeight + 6, H]);
+const space = () => (phone() && sel ? [60, innerHeight * 0.34] : [$('hd').offsetHeight + 2, H - (phone() ? 78 : 0)]);
 const flyTo = (at, z = 1) => {
   const to = [-at[0], -Math.max(-60, Math.min(60, at[1]))]; spin = 0;
   if (still.matches) { rot = to; zoom = z; dirty = true; return; }
@@ -355,27 +354,26 @@ const flyTo = (at, z = 1) => {
 };
 const draw = t => {
   const [nt, nb] = space(); if (!padB || still.matches) { padT = nt; padB = nb; } padT += (nt - padT) * 0.14; padB += (nb - padB) * 0.14; if (Math.abs(nt - padT) + Math.abs(nb - padB) > 0.5) dirty = true;
-  R = Math.max(40, Math.min(W, padB - padT)) * 0.56 * zoom; const cx = W / 2, cy = (padT + padB) / 2, mid = [-rot[0], -rot[1]], cur = sel || peek;
+  R = Math.max(40, Math.min(W, padB - padT)) * 0.52 * zoom; const cx = W / 2, cy = (padT + padB) / 2, mid = [-rot[0], -rot[1]], cur = sel || peek;
   proj.translate([cx, cy]).scale(R).rotate([rot[0], rot[1]]); g.clearRect(0, 0, W, H);
-  // Sea, then lines along the shore as in a printed atlas, then land
-  g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fillStyle = T.sea; g.fill(); g.clip();
-  g.strokeStyle = T.grid; g.lineWidth = 1; g.beginPath(); path(grat); g.stroke();
-  g.lineJoin = 'round'; g.beginPath(); path(land); [15, 9.5, 4.5].forEach((w, i) => { g.strokeStyle = T.shore[i]; g.lineWidth = w + 1.2; g.stroke(); g.strokeStyle = T.sea; g.lineWidth = w - 1.2; g.stroke(); });
-  g.strokeStyle = T.coast; g.lineWidth = 1.8; g.stroke(); g.fillStyle = T.land[1]; g.fill();
-  lands.forEach((c, i) => { g.beginPath(); path(c); g.fillStyle = T.land[i]; g.fill(); });
-  g.beginPath(); path(borders); g.strokeStyle = T.edge; g.lineWidth = 1; g.stroke(); g.restore();
-  g.strokeStyle = T.coast; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
+  const solid = earth?.ready; if (solid) earth.draw(W, H, Math.min(2, devicePixelRatio || 1), cx, cy, R, mid, zoom, T.night);
+  g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.clip(); g.lineJoin = 'round';
+  if (!solid) { const q = g.createRadialGradient(cx - R * 0.35, cy - R * 0.45, R * 0.1, cx, cy, R); q.addColorStop(0, '#6db4f5'); q.addColorStop(1, T.sea); g.fillStyle = q; g.fill(); g.beginPath(); path(land); g.fillStyle = T.land; g.fill(); }
+  const close = Math.max(0, Math.min(1, zoom - 1.1)); // borders fade in when you come closer
+  if (close > 0 || !solid) { g.globalAlpha = solid ? close : 0.7; g.strokeStyle = '#ffffff99'; g.lineWidth = 0.8; g.beginPath(); path(borders); g.stroke(); g.strokeStyle = '#ffffffb3'; g.beginPath(); path(land); g.stroke(); }
+  g.restore();
   const seen = p => d3.geoDistance(p, mid) < 1.48, from = AIR.get(s.from).at;
   const arc = (to, n = 56) => { const i = d3.geoInterpolate(from, to), lift = Math.min(0.32, d3.geoDistance(from, to) * 0.2), out = []; for (let k = 0; k <= n; k++) { const u = k / n, q = i(u), a = proj(q), m = 1 + Math.sin(Math.PI * u) * lift, x = cx + (a[0] - cx) * m, y = cy + (a[1] - cy) * m; out.push([x, y, d3.geoDistance(q, mid) < Math.PI / 2 || Math.hypot(x - cx, y - cy) > R]); } return out; };
   const line = (pts, upTo = 1) => { g.beginPath(); let pen = false; pts.slice(0, Math.ceil(pts.length * upTo)).forEach(([x, y, v]) => { if (v) pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = v; }); g.stroke(); };
-  if (!cur) { g.lineWidth = 1.25; g.strokeStyle = T.hot; for (const f of marks.slice(0, 3)) line(arc(place(f).at)); }
+  g.lineCap = 'round'; const flat = to => { const i = d3.geoInterpolate(from, to); g.lineWidth = 3; g.strokeStyle = '#04103a40'; line(Array.from({ length: 57 }, (_, k) => { const q = i(k / 56), a = proj(q); return [a[0], a[1], d3.geoDistance(q, mid) < Math.PI / 2]; })); };
+  if (!cur) { for (const f of marks.slice(0, 3)) flat(place(f).at); g.lineWidth = 2.5; g.strokeStyle = chip.hot; for (const f of marks.slice(0, 3)) line(arc(place(f).at)); }
   hits = [];
-  for (const f of marks) { const p = place(f).at; if (!seen(p)) continue; const [x, y] = proj(p); hits.push({ f, x, y }); g.beginPath(); const lit = cur ? f.to === cur.to : hotSet.has(f.to); g.arc(x, y, lit ? 4.5 : 3, 0, 7); g.fillStyle = lit ? T.hot : T.halo; g.fill(); g.lineWidth = 1.25; g.strokeStyle = lit ? T.hot : T.ink; g.stroke(); }
-  if (seen(from)) { const [x, y] = proj(from); g.beginPath(); g.arc(x, y, 7, 0, 7); g.fillStyle = T.halo; g.fill(); g.lineWidth = 1.5; g.strokeStyle = T.ink; g.stroke(); g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fillStyle = T.ink; g.fill(); }
+  for (const f of marks) { const p = place(f).at; if (!seen(p)) continue; const [x, y] = proj(p); hits.push({ f, x, y }); g.beginPath(); const lit = cur ? f.to === cur.to : hotSet.has(f.to); g.arc(x, y, lit ? 5 : 3, 0, 7); g.fillStyle = lit ? chip.hot : '#ffffff'; g.fill(); g.lineWidth = lit ? 2 : 1; g.strokeStyle = lit ? '#ffffff' : '#0e1a3c80'; g.stroke(); }
+  if (seen(from)) { const [x, y] = proj(from); g.beginPath(); g.arc(x, y, 15, 0, 7); g.fillStyle = '#ffffff40'; g.fill(); g.beginPath(); g.arc(x, y, 8, 0, 7); g.fillStyle = '#ffffff'; g.fill(); g.beginPath(); g.arc(x, y, 5, 0, 7); g.fillStyle = '#1657e8'; g.fill(); }
   if (cur) {
-    const pts = arc(place(cur).at, 90), grow = still.matches ? 1 : Math.max(0, Math.min(1, (t - planeAt) / 1100)); g.lineWidth = 2; g.strokeStyle = T.hot; line(pts, grow);
+    const pts = arc(place(cur).at, 90), grow = still.matches ? 1 : Math.max(0, Math.min(1, (t - planeAt) / 1100)); flat(place(cur).at); g.lineWidth = 3.5; g.strokeStyle = chip.hot; line(pts, grow);
     const u = still.matches ? 0.5 : grow < 1 ? grow : ((t - planeAt - 1100) / 5000) % 1, k = Math.min(pts.length - 2, Math.floor(u * (pts.length - 1))), a = pts[k], b = pts[k + 1];
-    if (a[2]) { g.save(); g.translate(a[0], a[1]); g.rotate(Math.atan2(b[1] - a[1], b[0] - a[0])); g.fillStyle = T.ink; g.strokeStyle = T.halo; g.lineWidth = 1.5; g.beginPath(); [[13, 0], [8, -2], [3, -2], [-3, -11], [-6, -11], [-3, -2], [-8, -2], [-11, -6], [-13, -6], [-11, 0], [-13, 6], [-11, 6], [-8, 2], [-3, 2], [-6, 11], [-3, 11], [3, 2], [8, 2]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+    if (a[2]) { g.save(); g.translate(a[0], a[1]); g.rotate(Math.atan2(b[1] - a[1], b[0] - a[0])); g.scale(1.25, 1.25); g.shadowColor = '#04103a99'; g.shadowBlur = 8; g.shadowOffsetY = 5; g.fillStyle = '#ffffff'; g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.beginPath(); [[13, 0], [8, -2], [3, -2], [-3, -11], [-6, -11], [-3, -2], [-8, -2], [-11, -6], [-13, -6], [-11, 0], [-13, 6], [-11, 6], [-8, 2], [-3, 2], [-6, 11], [-3, 11], [3, 2], [8, 2]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   }
   // Price labels, cheapest first, only where there's room
   const boxes = [], show = sel ? hits.filter(h => h.f.to === sel.to).map(h => ({ ...h, f: sel })) : peek ? [...hits].sort((a, b) => (b.f.to === peek.to) - (a.f.to === peek.to)).map(h => (h.f.to === peek.to ? { ...h, f: peek } : h)) : hits, now = new Set();
@@ -383,14 +381,15 @@ const draw = t => {
   for (const h of show) {
     if (boxes.length >= (W < 600 ? 9 : 20)) break;
     const hot = cur ? h.f.to === cur.to : hotSet.has(h.f.to), name = place(h.f).city, price = money(h.f.price);
-    const font = `${hot && cur ? 19 : 15.5}px AtlasSerif,Georgia,serif`; g.font = font; const a = g.measureText(name).width, w = a + g.measureText(price).width + 10;
-    const x = Math.max(4, Math.min(W - w - 4, h.x - w / 2)), y = h.y - 32 < padT + 2 ? h.y + 6 : h.y - 32;
-    if (y < padT || y + 26 > H - (phone() ? 38 : 4)) continue;
+    g.font = '600 13px Figtree,sans-serif'; const a = g.measureText(name).width; g.font = '800 14px Figtree,sans-serif'; const w = a + g.measureText(price).width + 26;
+    const x = Math.max(6, Math.min(W - w - 6, h.x - w / 2)), under = h.y - 42 < padT, y = under ? h.y + 14 : h.y - 42;
+    if (y < padT || y + 26 > H - (phone() ? 90 : 4)) continue;
     if (boxes.some(b => x < b.x + b.w + 4 && x + w + 4 > b.x && y < b.y + 30 && y + 30 > b.y)) continue;
-    if (x + w > W - 72 && y + 26 > H - (phone() ? 100 : 190)) continue;
+    if (x + w > W - 72 && y + 26 > H - (phone() ? 160 : 210)) continue;
     boxes.push({ x, y, w }); now.add(h.f.to); if (!born.has(h.f.to)) born.set(h.f.to, t); const age = still.matches ? 1 : Math.max(0, Math.min(1, (t - born.get(h.f.to)) / 240)); if (age < 1) dirty = true; g.globalAlpha = age; h.box = { x, y, w }; const hit = hits.find(q => q.f.to === h.f.to); if (hit) hit.box = h.box;
-    g.lineJoin = 'round'; g.lineWidth = 4.5; g.strokeStyle = T.halo; g.strokeText(name, x + 2, y + 13.5); g.strokeText(price, x + a + 8, y + 13.5);
-    g.fillStyle = T.ink; g.fillText(name, x + 2, y + 13.5); g.fillStyle = hot ? T.hot : T.ink; g.fillText(price, x + a + 8, y + 13.5); g.globalAlpha = 1;
+    const tip = Math.max(x + 14, Math.min(x + w - 14, h.x)); g.save(); g.shadowColor = '#04103a73'; g.shadowBlur = 12; g.shadowOffsetY = 4; g.fillStyle = hot ? chip.hot : chip.bg;
+    g.beginPath(); g.roundRect(x, y, w, 28, 10); if (under) { g.moveTo(tip - 6, y + 1); g.lineTo(tip, y - 6); g.lineTo(tip + 6, y + 1); } else { g.moveTo(tip + 6, y + 27); g.lineTo(tip, y + 34); g.lineTo(tip - 6, y + 27); } g.fill(); g.restore();
+    g.fillStyle = chip.ink; g.font = '600 13px Figtree,sans-serif'; g.fillText(name, x + 10, y + 14.5); g.font = '800 14px Figtree,sans-serif'; g.fillText(price, x + a + 16, y + 14.5); g.globalAlpha = 1;
   }
   for (const k of born.keys()) if (!now.has(k)) born.delete(k);
 };
@@ -415,6 +414,7 @@ const up = e => { const tap = ptr.size === 1 && moved < 8 && e.type === 'pointer
 cv.onpointerup = up; cv.onpointercancel = up;
 cv.addEventListener('wheel', e => { if (!e.ctrlKey && innerWidth < 900) return; e.preventDefault(); setZoom(zoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
 $('zin').onclick = () => setZoom(zoom * 1.4); $('zout').onclick = () => setZoom(zoom / 1.4);
+$('go').onclick = () => $('found').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
 $('lucky').onclick = () => { const pool = deals.filter(f => f !== sel); if (pool.length) open(pool[Math.floor(Math.random() * pool.length)]); };
 
 // Controls
@@ -442,5 +442,5 @@ addEventListener('scroll', () => { dirty = true; }, { passive: true });
 zoom = still.matches ? 1 : 0.55; requestAnimationFrame(tick); drawSaved(); load();
 if (!kept.from && !url.from) { const b = el('button', '', 'Use my location'); b.onclick = locate; $('near').append('Not leaving from Berlin? ', b); }
 if ('serviceWorker' in navigator && window === window.top) navigator.serviceWorker.register('sw.js').catch(() => {});
-document.fonts?.load('16px AtlasSerif').then(() => { dirty = true; });
+document.fonts?.load('800 14px Figtree').then(() => { dirty = true; });
 })();

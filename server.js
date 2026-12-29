@@ -16,7 +16,11 @@ const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/sw.js': ['sw.js', 'text/javascript; charset=utf-8'],
-  ...Object.fromEntries(['serif-latin', 'serif-latin-ext', 'sans-latin', 'sans-latin-ext'].map(f => [`/fonts/${f}.woff2`, [`fonts/${f}.woff2`, 'font/woff2']])),
+  '/globe.js': ['globe.js', 'text/javascript; charset=utf-8'],
+  '/earth.jpg': ['earth.jpg', 'image/jpeg'],
+  '/relief.jpg': ['relief.jpg', 'image/jpeg'],
+  '/fonts/figtree-latin.woff2': ['fonts/figtree-latin.woff2', 'font/woff2'],
+  '/fonts/figtree-latin-ext.woff2': ['fonts/figtree-latin-ext.woff2', 'font/woff2'],
   '/share.png': ['share.png', 'image/png'],
   '/airports.json': ['airports.json', 'application/json; charset=utf-8'],
   '/countries.json': ['countries.json', 'application/json'],
@@ -188,7 +192,7 @@ function page(html, q) {
 createServer(async (req, res) => {
   const send = (code, body, type = 'application/json', keep = 'no-store') => {
     let data = type === 'application/json' && !Buffer.isBuffer(body) ? JSON.stringify(body) : body;
-    const zip = data.length > 2000 && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    const zip = data.length > 2000 && !/^(image|font)/.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
     if (zip) data = gzipSync(data);
     res.writeHead(code, { ...(zip && { 'content-encoding': 'gzip' }), vary: 'accept-encoding', 'content-type': type, 'cache-control': keep, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-app': 'fernweh' });
     res.end(data);
@@ -200,7 +204,7 @@ createServer(async (req, res) => {
     if (Object.hasOwn(FILES, u.pathname)) {
       const [name, type] = FILES[u.pathname];
       const file = await readFile(new URL(`./public/${name}`, import.meta.url));
-      return send(200, name === 'index.html' ? page(file.toString(), q) : file, type, /^(index\.html|app\.js|sw\.js)$/.test(name) ? 'no-cache' : 'public, max-age=86400');
+      return send(200, name === 'index.html' ? page(file.toString(), q) : file, type, /^(index\.html|app\.js|globe\.js|sw\.js)$/.test(name) ? 'no-cache' : 'public, max-age=86400');
     }
     const cur = CURRENCIES.includes(q.cur) ? q.cur : 'EUR';
     // Set by Cloudflare, which sits in front of Render. Visitors can put anything at the start of x-forwarded-for, so only its end counts.
