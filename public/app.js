@@ -31,15 +31,22 @@ if (target) s.trip = target.back ? 'return' : 'one';
 const remember = () => { try { localStorage.setItem('fernweh', JSON.stringify(guest ? { ...kept, theme: s.theme } : { ...s, month: '' })); } catch {} };
 const money = v => new Intl.NumberFormat('en-GB', { style: 'currency', currency: s.cur, maximumFractionDigits: 0 }).format(v);
 
-let AIR, land, failed = false;
+let AIR, land, lands, borders, tone = {}, failed = false;
 try {
-  const [a, l] = await Promise.all(['airports.json', 'land.json'].map(async u => { const r = await fetch(u); if (!r.ok) throw 0; return r.json(); }));
+  const [a, l, c] = await Promise.all(['airports.json', 'land.json', 'countries.json'].map(async u => { const r = await fetch(u); if (!r.ok) throw 0; return r.json(); }));
   AIR = new Map(a.map(([code, city, cc, lat, lon, region, size, name]) => [code, { code, city, cc, at: [lon, lat], region, size, name }]));
   land = topojson.feature(l, l.objects.land);
+  // Six colours, never the same for two neighbours, as in a printed atlas
+  const all = topojson.feature(c, c.objects.countries).features;
+  for (const f of all) if (f.id) tone[f.id] = f.properties.c;
+  lands = Array.from({ length: 6 }, (_, i) => ({ type: 'FeatureCollection', features: all.filter(f => f.properties.c === i) }));
+  borders = topojson.mesh(c, c.objects.countries, (x, y) => x !== y);
 } catch { $('count').textContent = 'The map did not load. Please reload the page.'; return; }
 if (!AIR.has(s.from)) s.from = 'BER';
 if (target && !AIR.has(target.to)) target = null;
 const country = p => { try { return countries.of(p.cc); } catch { return p.cc; } };
+const tint = (e, p) => { e.style.setProperty('--c', `var(--c${tone[p.cc] ?? (p.cc.charCodeAt(0) + p.cc.charCodeAt(1)) % 6})`); return e; }; // small islands aren't on the map
+const heat = u => `var(--h${u < 0.25 ? 0 : u < 0.5 ? 1 : u < 0.75 ? 2 : 3})`; // cheap to dear
 const km = p => Math.round(d3.geoDistance(AIR.get(s.from).at, p.at) * 6371);
 
 // Sample fares: made up from distance, shown until a fare key is set
@@ -136,7 +143,7 @@ const bins = () => {
   const v = best(fares.filter(f => fits(f, false))).map(f => f.price).sort((a, b) => a - b);
   top = v.length ? v[Math.floor((v.length - 1) * 0.94)] * 1.05 : 0;
   const n = Array(24).fill(0); for (const x of v) n[Math.min(23, Math.floor(x / (top || 1) * 24))]++;
-  const m = Math.max(1, ...n); $('hist').replaceChildren(...n.map(c => { const i = el('i'); i.style.height = `${c / m * 100}%`; return i; }));
+  const m = Math.max(1, ...n); $('hist').replaceChildren(...n.map((c, k) => { const i = el('i'); i.style.height = `${c / m * 100}%`; i.style.setProperty('--c', heat(k / 24)); return i; }));
 };
 // The headline price counts to its new value
 let shown = 0, rolling = 0;
@@ -152,7 +159,7 @@ const months = () => {
   const v = Object.values(low), hi = Math.max(1, ...v), lo = Math.min(...v), keep = $('mon').scrollLeft;
   const list = [['', 'Any', lo], ...Array.from({ length: 11 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() + i, 1), k = iso(d).slice(0, 7); return [k, d.toLocaleDateString('en-GB', { month: 'short' }), low[k]]; })];
   $('mon').replaceChildren(...list.map(([k, name, p]) => {
-    const has = p > 0 && isFinite(p), b = el('button', k && p === lo ? 'low' : ''), bar = el('span', 'bar'); bar.style.height = has ? `${Math.max(14, p / hi * 100)}%` : '12%';
+    const has = p > 0 && isFinite(p), b = el('button', k && p === lo ? 'low' : ''), bar = el('span', 'bar'); bar.style.height = has ? `${Math.max(14, p / hi * 100)}%` : '3px'; if (has) bar.style.setProperty('--c', heat(hi > lo ? (p - lo) / (hi - lo) : 0));
     b.setAttribute('aria-pressed', k === s.month); b.append(el('span', '', has ? money(p) : ''), bar, el('span', '', name));
     b.onclick = () => { if (k === s.month) return; s.month = k; for (const c of $('mon').children) c.setAttribute('aria-pressed', c === b); limitN = 12; anyPrice(); load(); }; return b;
   })); $('mon').scrollLeft = keep;
@@ -171,7 +178,7 @@ const render = () => {
   if (!loading) $('count').textContent = failed ? 'No fares loaded' : deals.length ? `${deals.length} place${deals.length > 1 ? 's' : ''}` : 'Nothing fits yet';
   if (!deals.length && !failed && !loading) $('list').replaceChildren(el('p', 'dim', 'Try a higher budget, another month or fewer filters.'));
   else $('list').replaceChildren(...deals.slice(0, limitN).map(f => {
-    const p = place(f), li = el('li', hotSet.has(f.to) ? 'top' : ''), b = el('button');
+    const p = place(f), li = el('li', hotSet.has(f.to) ? 'top' : ''), b = tint(el('button'), p);
     b.append(el('span', 'c', `${p.city}, ${country(p)}`), el('span', 'p', money(f.price)), el('span', 'm', f.back ? `${nice(f.out)} to ${nice(f.back)}` : nice(f.out)), el('span', 'm r', s.sort === 'km' ? `${km(p).toLocaleString('en-GB')} km` : stopsText(Math.max(f.stops, f.stopsBack))));
     b.onclick = () => open(f); b.onpointerenter = e => { if (e.pointerType === 'mouse') look(f); }; li.append(b); return li;
   }));
@@ -193,7 +200,7 @@ const suggest = () => {
   ];
   for (const [name, ok, rank = f => f.price] of kinds) {
     const f = pool.filter(f => ok(f) && !used.has(place(f).city)).sort((a, b) => rank(a) - rank(b))[0]; if (!f) continue;
-    const p = place(f), b = el('button'); used.add(p.city);
+    const p = place(f), b = tint(el('button'), p); used.add(p.city);
     b.append(el('span', 'w', name), el('span', 'c', p.city), el('span', 'p', money(f.price)), el('span', 'm', f.back ? `${nice(f.out)}, ${nights(f)} night${nights(f) === 1 ? '' : 's'}` : nice(f.out))); b.onclick = () => open(f); b.fare = f; cards.push(b);
   }
   $('sug').hidden = !cards.length; $('sh').textContent = `Ideas from ${AIR.get(s.from).city}`; $('ideas').replaceChildren(...cards); $('ideas').scrollLeft = 0; card = 0; cards[0]?.classList.add('on');
@@ -247,7 +254,7 @@ const cash = (v, cur) => new Intl.NumberFormat('en-GB', { style: 'currency', cur
 const drawSaved = () => {
   $('kept').hidden = !saved.length;
   $('saved').replaceChildren(...saved.map(w => {
-    const li = el('li'), b = el('button', 'go'), x = el('button', 'rm', '×'), city = AIR.get(w.to).city, d = Math.round((w.now || 0) - w.price), gone = w.out < today();
+    const li = el('li'), b = tint(el('button', 'go'), AIR.get(w.to)), x = el('button', 'rm', '×'), city = AIR.get(w.to).city, d = Math.round((w.now || 0) - w.price), gone = w.out < today();
     const news = gone ? 'Already left' : w.now ? (d ? `${cash(Math.abs(d), w.cur)} ${d < 0 ? 'less' : 'more'} than when you saved it` : 'Same price as when you saved it') : w.now === 0 ? `Not seen lately. It was ${cash(w.price, w.cur)}` : w.now === null ? 'Couldn\'t check the price' : `${cash(w.price, w.cur)} when you saved it`;
     b.append(el('span', 'c', `${AIR.get(w.from).city} to ${city}`), el('span', 'p', w.now && !gone ? cash(w.now, w.cur) : ''), el('span', 'm', w.back ? `${nice(w.out)} to ${nice(w.back)}` : nice(w.out)), el('span', `m${w.now && d < 0 && !gone ? ' down' : ''}`, news));
     b.disabled = gone; b.onclick = () => { target = { ...w }; const trip = w.back ? 'return' : 'one'; if (s.from === w.from && s.cur === w.cur && s.trip === trip && !failed && !loading) return showTarget(); if (s.from !== w.from) { if (!guest) kept = { ...s, month: '' }; guest = true; } s.from = w.from; s.cur = $('cur').value = w.cur; s.trip = $('trip').value = trip; s.month = ''; anyPrice(); load(); };
@@ -278,7 +285,7 @@ const open = (f, keepView, hint) => {
   head.append(el('h2', '', p.city), el('p', 'dim', `${country(p)}, ${km(p).toLocaleString('en-GB')} km away`), x);
   const leg = el('div', 'leg'), side = (c, t) => { const d = el('div', '', c); d.append(el('span', '', t)); return d; };
   leg.append(side(f.fromA || s.from, o.city), el('i'), side(f.toA || f.to, p.city));
-  const price = el('div'); price.append(el('div', 'big', money(f.price)), el('p', 'dim', `${f.back ? 'Return' : 'One way'}, one adult${isSample ? '. Sample price, not a real offer' : ', seen in the last two days'}`));
+  const price = el('div', 'fare'); tint($('sheet'), p); price.append(el('div', 'big', money(f.price)), el('p', 'dim', `${f.back ? 'Return' : 'One way'}, one adult${isSample ? '. Sample price, not a real offer' : ', seen in the last two days'}`));
   const when = el('dl', 'facts');
   for (const [k, v] of [['Dates', f.back ? `${nice(f.out)} to ${nice(f.back)}` : nice(f.out)], ['Stay', f.back && `${nights(f)} night${nights(f) === 1 ? '' : 's'}`], ['Stops', f.back && f.stops !== f.stopsBack ? `${stopsText(f.stops)} there, ${stopsText(f.stopsBack).toLowerCase()} back` : stopsText(f.stops)], ['Flight there', hours(f.mins)], ['Airline', f.air && (AIRLINES[f.air] || f.air)]]) if (v) { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); when.append(d); }
   const chk = el('div'); chk.id = 'chk'; chk.hidden = true; chk.setAttribute('role', 'status');
@@ -296,8 +303,8 @@ const open = (f, keepView, hint) => {
   const others = fares.filter(g => g.to === f.to && fits(g)).sort((a, b) => a.price - b.price).slice(0, 14).sort((a, b) => a.out.localeCompare(b.out));
   let strip;
   if (others.length > 1) {
-    const alt = el('div'), hi = Math.max(...others.map(g => g.price)); strip = el('div'); alt.id = 'alt'; alt.append(el('h3', '', 'Other dates'), strip);
-    for (const g of others) { const b = el('button'), i = el('i'); i.style.height = `${Math.max(16, g.price / hi * 100)}%`; b.setAttribute('aria-pressed', g === f); b.setAttribute('aria-label', `${nice(g.out)}${g.back ? ` to ${nice(g.back)}` : ''}, ${money(g.price)}`); b.append(el('span', '', money(g.price)), i, el('span', '', day(g.out).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))); b.onclick = () => open(g, true); strip.append(b); }
+    const alt = el('div'), hi = Math.max(...others.map(g => g.price)), lo = Math.min(...others.map(g => g.price)); strip = el('div'); alt.id = 'alt'; alt.append(el('h3', '', 'Other dates'), strip);
+    for (const g of others) { const b = el('button'), i = el('i'); i.style.height = `${Math.max(16, g.price / hi * 100)}%`; i.style.setProperty('--c', heat(hi > lo ? (g.price - lo) / (hi - lo) : 0)); b.setAttribute('aria-pressed', g === f); b.setAttribute('aria-label', `${nice(g.out)}${g.back ? ` to ${nice(g.back)}` : ''}, ${money(g.price)}`); b.append(el('span', '', money(g.price)), i, el('span', '', day(g.out).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))); b.onclick = () => open(g, true); strip.append(b); }
     parts.push(alt);
   }
   $('sheet').replaceChildren(...parts); if (first) $('sheet').scrollTop = 0; $('sheet').classList.add('open'); document.body.classList.add('sel'); if (strip) { strip.scrollLeft = old; if (first) { const on = strip.querySelector('[aria-pressed=true]'); strip.scrollLeft = on.offsetLeft - strip.offsetLeft - 100; } } $('sheet').focus({ preventScroll: true });
@@ -323,8 +330,8 @@ const check = async (f, b, box) => {
 
 // Light and dark. The page colours are in index.html, the map colours here.
 const LOOKS = {
-  light: { bg: '#e6eef1', sea: '#c3d9e1', grid: '#ffffff80', shore: ['#aecbd5', '#9bbcc8', '#86aab8'], land: '#ffffff', coast: '#5f8796', halo: '#ffffff', ink: '#17283a', hot: '#a3123f' },
-  dark: { bg: '#101a23', sea: '#1d3140', grid: '#ffffff0d', shore: ['#223a4b', '#294557', '#315164'], land: '#3b5263', coast: '#7894a4', halo: '#16222d', ink: '#eef3f5', hot: '#ff9db5' },
+  light: { bg: '#ffd3dc', sea: '#6db9e3', grid: '#ffffff59', shore: ['#7fc3e8', '#97cfed', '#b4ddf3'], land: ['#ff9185', '#ffc648', '#7fcb9c', '#bba6f0', '#f8a9d2', '#cfdc62'], edge: '#ffffff', coast: '#24507a', halo: '#ffffff', ink: '#1b2350', hot: '#b80f45' },
+  dark: { bg: '#2b1c4d', sea: '#2a5aa8', grid: '#ffffff1f', shore: ['#3365b3', '#3e72c0', '#4d82cf'], land: ['#d9665f', '#d99a2b', '#4b9f74', '#8b74d1', '#c9709f', '#98a83c'], edge: '#1a1636', coast: '#141230', halo: '#1a1636', ink: '#ffffff', hot: '#ffd36b' },
 };
 let T;
 const dress = k => {
@@ -354,7 +361,9 @@ const draw = t => {
   g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fillStyle = T.sea; g.fill(); g.clip();
   g.strokeStyle = T.grid; g.lineWidth = 1; g.beginPath(); path(grat); g.stroke();
   g.lineJoin = 'round'; g.beginPath(); path(land); [15, 9.5, 4.5].forEach((w, i) => { g.strokeStyle = T.shore[i]; g.lineWidth = w + 1.2; g.stroke(); g.strokeStyle = T.sea; g.lineWidth = w - 1.2; g.stroke(); });
-  g.strokeStyle = T.coast; g.lineWidth = 1.6; g.stroke(); g.fillStyle = T.land; g.fill(); g.restore();
+  g.strokeStyle = T.coast; g.lineWidth = 1.8; g.stroke(); g.fillStyle = T.land[1]; g.fill();
+  lands.forEach((c, i) => { g.beginPath(); path(c); g.fillStyle = T.land[i]; g.fill(); });
+  g.beginPath(); path(borders); g.strokeStyle = T.edge; g.lineWidth = 1; g.stroke(); g.restore();
   g.strokeStyle = T.coast; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
   const seen = p => d3.geoDistance(p, mid) < 1.48, from = AIR.get(s.from).at;
   const arc = (to, n = 56) => { const i = d3.geoInterpolate(from, to), lift = Math.min(0.32, d3.geoDistance(from, to) * 0.2), out = []; for (let k = 0; k <= n; k++) { const u = k / n, q = i(u), a = proj(q), m = 1 + Math.sin(Math.PI * u) * lift, x = cx + (a[0] - cx) * m, y = cy + (a[1] - cy) * m; out.push([x, y, d3.geoDistance(q, mid) < Math.PI / 2 || Math.hypot(x - cx, y - cy) > R]); } return out; };

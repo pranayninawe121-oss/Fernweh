@@ -19,6 +19,7 @@ const FILES = {
   ...Object.fromEntries(['serif-latin', 'serif-latin-ext', 'sans-latin', 'sans-latin-ext'].map(f => [`/fonts/${f}.woff2`, [`fonts/${f}.woff2`, 'font/woff2']])),
   '/share.png': ['share.png', 'image/png'],
   '/airports.json': ['airports.json', 'application/json; charset=utf-8'],
+  '/countries.json': ['countries.json', 'application/json'],
   '/land.json': ['land.json', 'application/json'],
   '/vendor/d3-array.min.js': ['vendor/d3-array.min.js', 'text/javascript'],
   '/vendor/d3-geo.min.js': ['vendor/d3-geo.min.js', 'text/javascript'],

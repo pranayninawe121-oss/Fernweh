@@ -1,6 +1,6 @@
 // Keeps a copy of the page, so it opens at once while a sleeping server wakes up. Fares are never kept.
-const STORE = 'fernweh-2';
-const SHELL = ['/', '/app.js', '/fonts/serif-latin.woff2', '/fonts/sans-latin.woff2', '/airports.json', '/land.json', '/vendor/d3-array.min.js', '/vendor/d3-geo.min.js', '/vendor/topojson-client.min.js'];
+const STORE = 'fernweh-3';
+const SHELL = ['/', '/app.js', '/fonts/serif-latin.woff2', '/fonts/sans-latin.woff2', '/airports.json', '/land.json', '/countries.json', '/vendor/d3-array.min.js', '/vendor/d3-geo.min.js', '/vendor/topojson-client.min.js'];
 let asleep = 0;
 const ours = r => r.ok && r.headers.get('x-app') === 'fernweh'; // not the host's own waiting page
 self.addEventListener('install', e => e.waitUntil(caches.open(STORE).then(c => Promise.all(SHELL.map(async u => { const r = await fetch(u); if (!ours(r)) throw new Error(u); await c.put(u, r); }))).then(() => self.skipWaiting())));
