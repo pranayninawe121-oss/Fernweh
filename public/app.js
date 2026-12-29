@@ -340,7 +340,7 @@ dress(s.theme);
 $('skin').onclick = () => { dress(s.theme === 'dark' ? 'light' : 'dark'); remember(); dirty = true; };
 
 // Globe
-let W = 0, H = 0, zoom = 1, rot = [-AIR.get(s.from).at[0] + 40, -20], dirty = true, marks = [], hotSet = new Set(), hits = [], fly = null, spin = 0, planeAt = 0, R = 1, padT = 0, padB = 0, born = new Map();
+let covered = '', W = 0, H = 0, zoom = 1, rot = [-AIR.get(s.from).at[0] + 40, -20], dirty = true, marks = [], hotSet = new Set(), hits = [], fly = null, spin = 0, planeAt = 0, R = 1, padT = 0, padB = 0, born = new Map();
 const cv = $('globe'), g = cv.getContext('2d'), proj = d3.geoOrthographic().clipAngle(90).precision(0.4), path = d3.geoPath(proj, g), chip = { bg: '#ffffff', ink: '#0e1a3c', best: '#0a7a4b', hot: '#ffc53d' };
 const earth = window.makeEarth?.($('gl'), () => { dirty = true; });
 const flyRoute = f => { const a = AIR.get(s.from).at, b = place(f).at, d = d3.geoDistance(a, b); flyTo(d3.geoInterpolate(a, b)(0.55), Math.max(1, Math.min(4.5, 0.95 / Math.max(0.1, d)))); };
@@ -355,6 +355,8 @@ const flyTo = (at, z = 1) => {
 const draw = t => {
   const [nt, nb] = space(); if (!padB || still.matches) { padT = nt; padB = nb; } padT += (nt - padT) * 0.14; padB += (nb - padB) * 0.14; if (Math.abs(nt - padT) + Math.abs(nb - padB) > 0.5) dirty = true;
   R = Math.max(40, Math.min(W, padB - padT)) * 0.52 * zoom; const cx = W / 2, cy = (padT + padB) / 2, mid = [-rot[0], -rot[1]], cur = sel || peek;
+  // The more the globe reaches under the headline, the stronger the shade behind the text
+  const cover = Math.max(0, Math.min(1, (nt + 4 - (cy - R)) / 50)).toFixed(2); if (cover !== covered) { covered = cover; $('hd').style.setProperty('--cover', cover); }
   proj.translate([cx, cy]).scale(R).rotate([rot[0], rot[1]]); g.clearRect(0, 0, W, H);
   const solid = earth?.ready; if (solid) earth.draw(W, H, Math.min(2, devicePixelRatio || 1), cx, cy, R, mid, zoom, T.night);
   g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.clip(); g.lineJoin = 'round';
@@ -383,7 +385,7 @@ const draw = t => {
     const hot = cur ? h.f.to === cur.to : hotSet.has(h.f.to), name = place(h.f).city, price = money(h.f.price);
     g.font = '600 13px Figtree,sans-serif'; const a = g.measureText(name).width; g.font = '800 14px Figtree,sans-serif'; const w = a + g.measureText(price).width + 26;
     const x = Math.max(6, Math.min(W - w - 6, h.x - w / 2)), under = h.y - 42 < padT, y = under ? h.y + 14 : h.y - 42;
-    if (y < padT || y + 26 > H - (phone() ? 90 : 4)) continue;
+    if (y < padT + (sel ? 0 : 50 * covered) || y + 26 > H - (phone() ? 90 : 4)) continue;
     if (boxes.some(b => x < b.x + b.w + 4 && x + w + 4 > b.x && y < b.y + 30 && y + 30 > b.y)) continue;
     if (x + w > W - 72 && y + 26 > H - (phone() ? 160 : 210)) continue;
     boxes.push({ x, y, w }); now.add(h.f.to); if (!born.has(h.f.to)) born.set(h.f.to, t); const age = still.matches ? 1 : Math.max(0, Math.min(1, (t - born.get(h.f.to)) / 240)); if (age < 1) dirty = true; g.globalAlpha = age; h.box = { x, y, w }; const hit = hits.find(q => q.f.to === h.f.to); if (hit) hit.box = h.box;
