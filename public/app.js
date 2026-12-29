@@ -92,7 +92,7 @@ const load = async () => {
   isSample = !!got?.sample; failed = !isSample && !Array.isArray(got?.fares);
   loading = false; for (const i of ['list', 'ideas', 'mon']) $(i).classList.remove('load');
   fares = failed ? [] : isSample ? sample() : got.fares.filter(f => f.price > 0); canCheck = !isSample && !!got?.canCheck; at = got?.at || Date.now();
-  $('mode').hidden = failed; $('mode').className = isSample ? 's' : ''; $('mode').textContent = isSample ? 'Sample fares' : 'Real fares';
+  $('mode').hidden = !isSample; $('mode').textContent = 'Sample fares';
   $('note').textContent = failed ? (status === 429 ? 'Too many searches for now. Try again later.' : status ? 'The fare service did not answer. Try again in a moment.' : 'Couldn\'t load fares. Check your connection and try again.') : isSample ? 'Made-up prices to show how it works. Not real offers.' : 'Seen in other people\'s searches in the last two days. Check before you book.';
   if (!s.month) { anyFares = fares; anyKey = fareKey(); }
   bins(); if (maxPrice && top) $('max').value = Math.max(1, Math.min(23, Math.round(maxPrice / top * 24))); render(); suggest(); months();
@@ -166,13 +166,13 @@ const render = () => {
   const by = { price: (a, b) => a.price - b.price, km: (a, b) => a.price / km(place(a)) - b.price / km(place(b)), soon: (a, b) => a.out.localeCompare(b.out) || a.price - b.price };
   const cheap = [...deals].sort(by.price); hotSet = new Set(cheap.slice(0, 3).map(f => f.to)); marks = cheap;
   deals.sort(by[s.sort] || by.price);
-  $('from').textContent = AIR.get(s.from).city;
+  $('from').textContent = AIR.get(s.from).city; $('h1r').textContent = s.region === 'Anywhere' ? 'anywhere' : s.region === 'Americas' ? 'the Americas' : s.region;
   roll(cheap[0]?.price || 0);
   if (!loading) $('count').textContent = failed ? 'No fares loaded' : deals.length ? `${deals.length} place${deals.length > 1 ? 's' : ''}` : 'Nothing fits yet';
   if (!deals.length && !failed && !loading) $('list').replaceChildren(el('p', 'dim', 'Try a higher budget, another month or fewer filters.'));
   else $('list').replaceChildren(...deals.slice(0, limitN).map(f => {
     const p = place(f), li = el('li', hotSet.has(f.to) ? 'top' : ''), b = el('button');
-    b.append(el('span', 'c', `${p.city}, ${country(p)}`), el('span', 'p', money(f.price)), el('span', 'm', [f.back ? `${nice(f.out)} to ${nice(f.back)}` : nice(f.out), stopsText(Math.max(f.stops, f.stopsBack)), s.sort === 'km' ? `${km(p).toLocaleString('en-GB')} km` : hours(f.mins)].filter(Boolean).join(' · ')));
+    b.append(el('span', 'c', `${p.city}, ${country(p)}`), el('span', 'p', money(f.price)), el('span', 'm', f.back ? `${nice(f.out)} to ${nice(f.back)}` : nice(f.out)), el('span', 'm r', s.sort === 'km' ? `${km(p).toLocaleString('en-GB')} km` : stopsText(Math.max(f.stops, f.stopsBack))));
     b.onclick = () => open(f); b.onpointerenter = e => { if (e.pointerType === 'mouse') look(f); }; li.append(b); return li;
   }));
   if (failed) { const b = el('button', 'main', 'Try again'); b.onclick = load; $('list').replaceChildren(b); }
@@ -202,7 +202,7 @@ const suggest = () => {
 let card = 0, settle = 0;
 const look = (f, go) => { if (sel) return; peek = f; planeAt = performance.now(); dirty = true; if (go) flyRoute(f); };
 $('ideas').addEventListener('scroll', () => { clearTimeout(settle); settle = setTimeout(() => {
-  const all = [...$('ideas').children], i = Math.min(all.length - 1, Math.round($('ideas').scrollLeft / 244)); if (i < 0 || i === card) return;
+  const all = [...$('ideas').children], i = Math.min(all.length - 1, Math.round($('ideas').scrollLeft / (all[0]?.offsetWidth || 1))); if (i < 0 || i === card) return;
   card = i; all.forEach((c, k) => c.classList.toggle('on', k === i)); look(all[i].fare, true);
 }, 90); }, { passive: true });
 
@@ -275,23 +275,24 @@ const open = (f, keepView, hint) => {
   const head = el('div', 'grip'); let gy = null, dy = 0; const sh = $('sheet');
   head.onpointerdown = e => { if (e.target === x) return; gy = e.clientY; dy = 0; head.setPointerCapture(e.pointerId); sh.classList.add('drag'); }; head.onpointermove = e => { if (gy === null) return; dy = Math.max(0, e.clientY - gy); sh.style.transform = `translateY(${dy}px)`; };
   head.onpointerup = head.onpointercancel = () => { if (gy === null) return; gy = null; sh.classList.remove('drag'); if (dy > 80) closeSheet(); else sh.style.transform = ''; };
-  head.append(el('h2', '', p.city), el('p', 'dim', `${country(p)} · ${km(p).toLocaleString('en-GB')} km away`), x);
+  head.append(el('h2', '', p.city), el('p', 'dim', `${country(p)}, ${km(p).toLocaleString('en-GB')} km away`), x);
   const leg = el('div', 'leg'), side = (c, t) => { const d = el('div', '', c); d.append(el('span', '', t)); return d; };
   leg.append(side(f.fromA || s.from, o.city), el('i'), side(f.toA || f.to, p.city));
   const price = el('div'); price.append(el('div', 'big', money(f.price)), el('p', 'dim', `${f.back ? 'Return' : 'One way'}, one adult${isSample ? '. Sample price, not a real offer' : ', seen in the last two days'}`));
-  const when = el('p'); when.textContent = [f.back ? `${nice(f.out)} to ${nice(f.back)}, ${nights(f)} night${nights(f) === 1 ? '' : 's'}` : nice(f.out), f.back && f.stops !== f.stopsBack ? `${stopsText(f.stops)} there, ${stopsText(f.stopsBack).toLowerCase()} back` : stopsText(f.stops), hours(f.mins) && `${hours(f.mins)} there`, f.air && (AIRLINES[f.air] || `Airline ${f.air}`)].filter(Boolean).join(' · ');
+  const when = el('dl', 'facts');
+  for (const [k, v] of [['Dates', f.back ? `${nice(f.out)} to ${nice(f.back)}` : nice(f.out)], ['Stay', f.back && `${nights(f)} night${nights(f) === 1 ? '' : 's'}`], ['Stops', f.back && f.stops !== f.stopsBack ? `${stopsText(f.stops)} there, ${stopsText(f.stopsBack).toLowerCase()} back` : stopsText(f.stops)], ['Flight there', hours(f.mins)], ['Airline', f.air && (AIRLINES[f.air] || f.air)]]) if (v) { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); when.append(d); }
   const chk = el('div'); chk.id = 'chk'; chk.hidden = true; chk.setAttribute('role', 'status');
   const row = el('div', 'row');
   if (canCheck) { const b = el('button', 'main', 'Check price now'); b.onclick = () => check(f, b, chk); row.append(b); }
-  if (f.link && !isSample) row.append(link(canCheck ? 'ghost' : 'main', 'Book on Aviasales', 'https://www.aviasales.com/search/' + f.link));
-  row.append(link(canCheck || (f.link && !isSample) ? 'ghost' : 'main', isSample ? 'See real prices on Google Flights' : 'Open in Google Flights', gUrl(f)));
+  if (f.link && !isSample) row.append(link(canCheck ? 'ghost' : 'main', 'Aviasales', 'https://www.aviasales.com/search/' + f.link));
+  row.append(link(canCheck || (f.link && !isSample) ? 'ghost' : 'main', isSample ? 'See real prices on Google Flights' : 'Google Flights', gUrl(f)));
   if (hint) price.append(el('p', 'hint', hint));
   if (!isSample) {
     const k = el('button', 'ghost'), label = () => { const on = saved.some(w => same(w, f)); k.textContent = on ? 'Saved' : 'Save trip'; k.setAttribute('aria-pressed', on); }, sb = el('button', 'ghost', 'Share');
     k.onclick = () => { if (saved.some(w => same(w, f))) saved = saved.filter(w => !same(w, f)); else saved = [{ from: s.from, to: f.to, out: f.out, back: f.back, cur: s.cur, price: f.price, now: f.price }, ...saved].slice(0, 12); keep(); label(); };
     label(); sb.onclick = () => share(sb, f); row.append(k, sb);
   }
-  const parts = [head, leg, el('hr', 'tear'), price, when, row, chk], old = $('alt')?.lastChild?.scrollLeft || 0;
+  const parts = [head, price, leg, row, chk, when], old = $('alt')?.lastChild?.scrollLeft || 0;
   const others = fares.filter(g => g.to === f.to && fits(g)).sort((a, b) => a.price - b.price).slice(0, 14).sort((a, b) => a.out.localeCompare(b.out));
   let strip;
   if (others.length > 1) {
@@ -311,7 +312,7 @@ const check = async (f, b, box) => {
   if (!r) return box.append(el('p', '', code === 429 ? 'No price checks left for now. Google Flights still works.' : 'The check did not work. Try Google Flights instead.'));
   if (!r.price) return box.append(el('p', '', 'Google Flights shows nothing for these dates now. The fare is probably gone.'));
   const d = r.price - f.price;
-  box.append(el('b', '', `${money(r.price)} on Google Flights, checked at ${new Date(r.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`), el('p', '', Math.abs(d) < 1 ? 'Same as the fare we found.' : `${money(Math.abs(d))} ${d > 0 ? 'more' : 'less'} than the fare we found.`), el('p', 'fine', [r.airline, stopsText(r.stops), hours(r.mins)].filter(Boolean).join(' · ')));
+  box.append(el('b', '', `${money(r.price)} on Google Flights, checked at ${new Date(r.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`), el('p', '', Math.abs(d) < 1 ? 'Same as the fare we found.' : `${money(Math.abs(d))} ${d > 0 ? 'more' : 'less'} than the fare we found.`), el('p', 'fine', [r.airline, stopsText(r.stops), hours(r.mins)].filter(Boolean).join(', ')));
   if (r.range && r.range[1] > r.range[0]) {
     const [a, c] = r.range, lo = Math.min(a, r.price) * 0.85, hi = Math.max(c, r.price) * 1.1, x = v => `${(v - lo) / (hi - lo) * 100}%`;
     const sc = el('div', 'sc'), i = el('i'), m = el('b'); i.style.left = x(a); i.style.width = `${(c - a) / (hi - lo) * 100}%`; m.style.left = x(r.price); sc.append(i, m);
@@ -320,71 +321,52 @@ const check = async (f, b, box) => {
   if (/^https:\/\/www\.google\./.test(r.url)) box.append(link('', 'See this on Google Flights', r.url));
 };
 
-// Themes. The page colours are in index.html, the globe colours here.
+// Light and dark. The page colours are in index.html, the map colours here.
 const LOOKS = {
-  ocean: { name: 'Ocean', bg: '#06262d', star: '#f7f1e388', halo: '#7fd0d0', sea: ['#2f929b', '#0c4550'], grid: '#ffffff12', land: '#f0e5c9', night: '#04293a4a', lamp: '#ffe3b0', hot: '#ff6a3d', on: '#2b0d02', chip: '#f7f1e3', text: '#06262d', dot: '#0a3a44' },
-  day: { name: 'Daylight', bg: '#ffffff', star: '', halo: '#8ccbe2', sea: ['#b9e2f0', '#63b0cc'], grid: '#ffffff40', land: '#fffaf0', night: '#0b3a5533', lamp: '#fff3c4', hot: '#d63a10', on: '#ffffff', chip: '#0d2730', text: '#ffffff', dot: '#0d2730' },
-  rose: { name: 'Rosewood', bg: '#3a0d1e', star: '#ffeee877', halo: '#ff9d84', sea: ['#a5445c', '#5c1a31'], grid: '#ffffff12', land: '#fbd9cd', night: '#2a071a4a', lamp: '#ffe0b8', hot: '#ff9d84', on: '#3a0d1e', chip: '#ffeee8', text: '#3a0d1e', dot: '#54182d' },
-  mono: { name: 'Black', bg: '#000000', star: '#ffffff77', halo: '#9a9a9a', sea: ['#2c2c2c', '#121212'], grid: '#ffffff10', land: '#8d8d8d', night: '#0000004a', lamp: '#ffffff', hot: '#ffffff', on: '#000000', chip: '#2a2a2a', text: '#ffffff', dot: '#000000' },
+  light: { bg: '#e6eef1', sea: '#c3d9e1', grid: '#ffffff80', shore: ['#aecbd5', '#9bbcc8', '#86aab8'], land: '#ffffff', coast: '#5f8796', halo: '#ffffff', ink: '#17283a', hot: '#a3123f' },
+  dark: { bg: '#101a23', sea: '#1d3140', grid: '#ffffff0d', shore: ['#223a4b', '#294557', '#315164'], land: '#3b5263', coast: '#7894a4', halo: '#16222d', ink: '#eef3f5', hot: '#ff9db5' },
 };
 let T;
 const dress = k => {
-  if (!Object.hasOwn(LOOKS, k)) k = 'ocean'; s.theme = k; T = LOOKS[k]; const root = document.documentElement;
-  if (k === 'ocean') delete root.dataset.look; else root.dataset.look = k;
-  document.querySelector('meta[name=theme-color]').content = T.bg; for (const b of $('looks').children) b.setAttribute('aria-pressed', b.dataset.k === k);
+  s.theme = k === 'dark' ? 'dark' : 'light'; T = LOOKS[s.theme]; document.documentElement.dataset.look = s.theme;
+  document.querySelector('meta[name=theme-color]').content = T.bg; $('skin').setAttribute('aria-pressed', s.theme === 'dark');
 };
-$('looks').append(...Object.entries(LOOKS).map(([k, c]) => {
-  const b = el('button'); b.dataset.k = k; // fixed colours from the list above, nothing from outside
-  b.innerHTML = `<svg viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" fill="${c.bg}"/><circle cx="80" cy="66" r="46" fill="${c.sea[1]}"/><path d="M52 40q16-14 30-8 4 12-8 18-6 12-16 8-10-6-6-18zM92 58q18-8 28 2 2 16-12 28-14-2-16-14z" fill="${c.land}"/><path d="M60 62Q84 26 108 66" fill="none" stroke="${c.hot}" stroke-width="3.5"/><circle cx="60" cy="62" r="4.5" fill="${c.chip}"/><circle cx="108" cy="66" r="5.5" fill="${c.hot}"/></svg>`;
-  b.append(c.name); b.onclick = () => { dress(k); remember(); dirty = true; }; return b;
-}));
 dress(s.theme);
-$('skin').onclick = () => $('look').showModal(); $('lc').onclick = () => $('look').close(); $('look').onclick = e => { if (e.target === $('look')) $('look').close(); };
+$('skin').onclick = () => { dress(s.theme === 'dark' ? 'light' : 'dark'); remember(); dirty = true; };
 
 // Globe
 const cv = $('globe'), g = cv.getContext('2d'), proj = d3.geoOrthographic().clipAngle(90).precision(0.4), path = d3.geoPath(proj, g), grat = d3.geoGraticule10();
 let W = 0, H = 0, zoom = 1, rot = [-AIR.get(s.from).at[0] + 40, -20], dirty = true, marks = [], hotSet = new Set(), hits = [], fly = null, spin = 0, planeAt = 0, R = 1, padT = 0, padB = 0, born = new Map();
-const flyRoute = f => { const a = AIR.get(s.from).at, b = place(f).at, d = d3.geoDistance(a, b); flyTo(d3.geoInterpolate(a, b)(0.55), Math.max(1, Math.min(4.5, 1.15 / Math.max(0.1, d)))); };
+const flyRoute = f => { const a = AIR.get(s.from).at, b = place(f).at, d = d3.geoDistance(a, b); flyTo(d3.geoInterpolate(a, b)(0.55), Math.max(1, Math.min(4.5, 0.95 / Math.max(0.1, d)))); };
 const size = () => { const b = cv.getBoundingClientRect(), r = Math.min(2, devicePixelRatio || 1); W = b.width; H = b.height; cv.width = W * r; cv.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); dirty = true; };
 const ro = new ResizeObserver(size); ro.observe(cv); ro.observe($('hd'));
-const space = () => (phone() && sel ? [58, innerHeight * 0.42] : [$('hd').offsetHeight - 40, H - (phone() ? 36 : 0)]);
+const space = () => (phone() && sel ? [64, innerHeight * 0.4] : [$('hd').offsetHeight + 6, H]);
 const flyTo = (at, z = 1) => {
   const to = [-at[0], -Math.max(-60, Math.min(60, at[1]))]; spin = 0;
   if (still.matches) { rot = to; zoom = z; dirty = true; return; }
   const i = d3.geoInterpolate([-rot[0], -rot[1]], [-to[0], -to[1]]); fly = { t: performance.now(), i, a: zoom, z };
 };
-const sun = () => { const d = new Date(), n = (d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5; return [-(d.getUTCHours() + d.getUTCMinutes() / 60 - 12) * 15, -23.44 * Math.cos(2 * Math.PI * (n + 10) / 365.25)]; };
-const vec = ([lon, lat]) => { const a = lon * Math.PI / 180, b = lat * Math.PI / 180; return [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)]; };
-const lamps = [...AIR.values()].filter(p => p.size < 2).map(p => ({ v: vec(p.at), big: p.size === 1 }));
-const stars = Array.from({ length: 110 }, () => [Math.random(), Math.random(), Math.random() * 1.1 + 0.4]);
-let dark, sunV, darkAt = 0;
-const shade = () => { const q = sun(); sunV = vec(q); dark = [90, 85, 80].map(r => d3.geoCircle().center([q[0] + 180, -q[1]]).radius(r)()); darkAt = Date.now(); };
 const draw = t => {
   const [nt, nb] = space(); if (!padB || still.matches) { padT = nt; padB = nb; } padT += (nt - padT) * 0.14; padB += (nb - padB) * 0.14; if (Math.abs(nt - padT) + Math.abs(nb - padB) > 0.5) dirty = true;
-  R = Math.max(40, Math.min(W, padB - padT)) * 0.47 * zoom; const cx = W / 2, cy = (padT + padB) / 2, mid = [-rot[0], -rot[1]], cur = sel || peek;
+  R = Math.max(40, Math.min(W, padB - padT)) * 0.56 * zoom; const cx = W / 2, cy = (padT + padB) / 2, mid = [-rot[0], -rot[1]], cur = sel || peek;
   proj.translate([cx, cy]).scale(R).rotate([rot[0], rot[1]]); g.clearRect(0, 0, W, H);
-  if (T.star) g.fillStyle = T.star; if (T.star) for (const [x, y, r] of stars) g.fillRect((((x * W + rot[0] * 0.7) % W) + W) % W, y * H, r, r);
-  const halo = g.createRadialGradient(cx, cy, R * 0.97, cx, cy, R * 1.14); halo.addColorStop(0, T.halo + '99'); halo.addColorStop(0.35, T.halo + '33'); halo.addColorStop(1, T.halo + '00'); g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, R * 1.14, 0, 7); g.fill();
-  const sea = g.createRadialGradient(cx - R * 0.35, cy - R * 0.45, R * 0.1, cx, cy, R); sea.addColorStop(0, T.sea[0]); sea.addColorStop(1, T.sea[1]); g.fillStyle = sea; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  // Sea, then lines along the shore as in a printed atlas, then land
+  g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fillStyle = T.sea; g.fill(); g.clip();
   g.strokeStyle = T.grid; g.lineWidth = 1; g.beginPath(); path(grat); g.stroke();
-  g.fillStyle = T.land; g.beginPath(); path(land); g.fill();
-  if (Date.now() - darkAt > 6e4) shade();
-  g.fillStyle = T.night; for (const c of dark) { g.beginPath(); path(c); g.fill(); }
-  // Night side: every small light is an airport
-  const la = mid[0] * Math.PI / 180, ph = mid[1] * Math.PI / 180, C = vec(mid), sx = -Math.sin(la), sy = Math.cos(la), n0 = -Math.sin(ph) * Math.cos(la), n1 = -Math.sin(ph) * Math.sin(la), n2 = Math.cos(ph), glow = new Path2D(), dots = new Path2D(), tiny = new Path2D();
-  for (const { v, big } of lamps) { if (v[0] * C[0] + v[1] * C[1] + v[2] * C[2] < 0.08 || v[0] * sunV[0] + v[1] * sunV[1] + v[2] * sunV[2] > -0.08) continue; const x = cx + R * (v[0] * sx + v[1] * sy), y = cy - R * (v[0] * n0 + v[1] * n1 + v[2] * n2); if (big) { dots.rect(x - 1.1, y - 1.1, 2.2, 2.2); glow.moveTo(x + 4, y); glow.arc(x, y, 4, 0, 7); } else tiny.rect(x - 0.5, y - 0.5, 1, 1); }
-  g.fillStyle = T.lamp + '26'; g.fill(glow); g.fillStyle = T.lamp; g.fill(dots); g.fillStyle = T.lamp + '88'; g.fill(tiny);
+  g.lineJoin = 'round'; g.beginPath(); path(land); [15, 9.5, 4.5].forEach((w, i) => { g.strokeStyle = T.shore[i]; g.lineWidth = w + 1.2; g.stroke(); g.strokeStyle = T.sea; g.lineWidth = w - 1.2; g.stroke(); });
+  g.strokeStyle = T.coast; g.lineWidth = 1.6; g.stroke(); g.fillStyle = T.land; g.fill(); g.restore();
+  g.strokeStyle = T.coast; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
   const seen = p => d3.geoDistance(p, mid) < 1.48, from = AIR.get(s.from).at;
   const arc = (to, n = 56) => { const i = d3.geoInterpolate(from, to), lift = Math.min(0.32, d3.geoDistance(from, to) * 0.2), out = []; for (let k = 0; k <= n; k++) { const u = k / n, q = i(u), a = proj(q), m = 1 + Math.sin(Math.PI * u) * lift, x = cx + (a[0] - cx) * m, y = cy + (a[1] - cy) * m; out.push([x, y, d3.geoDistance(q, mid) < Math.PI / 2 || Math.hypot(x - cx, y - cy) > R]); } return out; };
   const line = (pts, upTo = 1) => { g.beginPath(); let pen = false; pts.slice(0, Math.ceil(pts.length * upTo)).forEach(([x, y, v]) => { if (v) pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = v; }); g.stroke(); };
-  if (!cur) { g.lineWidth = 1.5; g.strokeStyle = T.hot + 'cc'; for (const f of marks.slice(0, 3)) line(arc(place(f).at)); }
+  if (!cur) { g.lineWidth = 1.25; g.strokeStyle = T.hot; for (const f of marks.slice(0, 3)) line(arc(place(f).at)); }
   hits = [];
-  for (const f of marks) { const p = place(f).at; if (!seen(p)) continue; const [x, y] = proj(p); hits.push({ f, x, y }); g.beginPath(); const lit = cur ? f.to === cur.to : hotSet.has(f.to); g.arc(x, y, lit ? 5 : 3, 0, 7); g.fillStyle = lit ? T.hot : T.dot; g.fill(); g.lineWidth = 1.5; g.strokeStyle = T.chip; g.stroke(); }
-  if (seen(from)) { const [x, y] = proj(from); g.beginPath(); g.arc(x, y, 7, 0, 7); g.fillStyle = T.chip; g.fill(); g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fillStyle = T.text; g.fill(); }
+  for (const f of marks) { const p = place(f).at; if (!seen(p)) continue; const [x, y] = proj(p); hits.push({ f, x, y }); g.beginPath(); const lit = cur ? f.to === cur.to : hotSet.has(f.to); g.arc(x, y, lit ? 4.5 : 3, 0, 7); g.fillStyle = lit ? T.hot : T.halo; g.fill(); g.lineWidth = 1.25; g.strokeStyle = lit ? T.hot : T.ink; g.stroke(); }
+  if (seen(from)) { const [x, y] = proj(from); g.beginPath(); g.arc(x, y, 7, 0, 7); g.fillStyle = T.halo; g.fill(); g.lineWidth = 1.5; g.strokeStyle = T.ink; g.stroke(); g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fillStyle = T.ink; g.fill(); }
   if (cur) {
-    const pts = arc(place(cur).at, 90), grow = still.matches ? 1 : Math.max(0, Math.min(1, (t - planeAt) / 1100)); g.lineWidth = 3; g.strokeStyle = T.hot; line(pts, grow);
+    const pts = arc(place(cur).at, 90), grow = still.matches ? 1 : Math.max(0, Math.min(1, (t - planeAt) / 1100)); g.lineWidth = 2; g.strokeStyle = T.hot; line(pts, grow);
     const u = still.matches ? 0.5 : grow < 1 ? grow : ((t - planeAt - 1100) / 5000) % 1, k = Math.min(pts.length - 2, Math.floor(u * (pts.length - 1))), a = pts[k], b = pts[k + 1];
-    if (a[2]) { g.save(); g.translate(a[0], a[1]); g.rotate(Math.atan2(b[1] - a[1], b[0] - a[0])); g.fillStyle = '#fff'; g.strokeStyle = T.dot; g.lineWidth = 1; g.beginPath(); [[13, 0], [8, -2], [3, -2], [-3, -11], [-6, -11], [-3, -2], [-8, -2], [-11, -6], [-13, -6], [-11, 0], [-13, 6], [-11, 6], [-8, 2], [-3, 2], [-6, 11], [-3, 11], [3, 2], [8, 2]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+    if (a[2]) { g.save(); g.translate(a[0], a[1]); g.rotate(Math.atan2(b[1] - a[1], b[0] - a[0])); g.fillStyle = T.ink; g.strokeStyle = T.halo; g.lineWidth = 1.5; g.beginPath(); [[13, 0], [8, -2], [3, -2], [-3, -11], [-6, -11], [-3, -2], [-8, -2], [-11, -6], [-13, -6], [-11, 0], [-13, 6], [-11, 6], [-8, 2], [-3, 2], [-6, 11], [-3, 11], [3, 2], [8, 2]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   }
   // Price labels, cheapest first, only where there's room
   const boxes = [], show = sel ? hits.filter(h => h.f.to === sel.to).map(h => ({ ...h, f: sel })) : peek ? [...hits].sort((a, b) => (b.f.to === peek.to) - (a.f.to === peek.to)).map(h => (h.f.to === peek.to ? { ...h, f: peek } : h)) : hits, now = new Set();
@@ -392,14 +374,14 @@ const draw = t => {
   for (const h of show) {
     if (boxes.length >= (W < 600 ? 9 : 20)) break;
     const hot = cur ? h.f.to === cur.to : hotSet.has(h.f.to), name = place(h.f).city, price = money(h.f.price);
-    g.font = '500 13px "Instrument Sans",sans-serif'; const a = g.measureText(name).width; g.font = '700 13px "Instrument Sans",sans-serif'; const w = a + g.measureText(price).width + 25;
-    const x = Math.max(4, Math.min(W - w - 4, h.x - w / 2)), y = h.y - 36 < padT + 2 ? h.y + 10 : h.y - 36;
+    const font = `${hot && cur ? 19 : 15.5}px AtlasSerif,Georgia,serif`; g.font = font; const a = g.measureText(name).width, w = a + g.measureText(price).width + 10;
+    const x = Math.max(4, Math.min(W - w - 4, h.x - w / 2)), y = h.y - 32 < padT + 2 ? h.y + 6 : h.y - 32;
     if (y < padT || y + 26 > H - (phone() ? 38 : 4)) continue;
     if (boxes.some(b => x < b.x + b.w + 4 && x + w + 4 > b.x && y < b.y + 30 && y + 30 > b.y)) continue;
     if (x + w > W - 72 && y + 26 > H - (phone() ? 100 : 190)) continue;
     boxes.push({ x, y, w }); now.add(h.f.to); if (!born.has(h.f.to)) born.set(h.f.to, t); const age = still.matches ? 1 : Math.max(0, Math.min(1, (t - born.get(h.f.to)) / 240)); if (age < 1) dirty = true; g.globalAlpha = age; h.box = { x, y, w }; const hit = hits.find(q => q.f.to === h.f.to); if (hit) hit.box = h.box;
-    g.fillStyle = hot ? T.hot : T.chip; g.beginPath(); g.roundRect(x, y, w, 26, 13); g.fill(); g.fillStyle = hot ? T.on : T.text;
-    g.font = '500 13px "Instrument Sans",sans-serif'; g.fillText(name, x + 10, y + 13.5); g.font = '700 13px "Instrument Sans",sans-serif'; g.fillText(price, x + a + 15, y + 13.5); g.globalAlpha = 1;
+    g.lineJoin = 'round'; g.lineWidth = 4.5; g.strokeStyle = T.halo; g.strokeText(name, x + 2, y + 13.5); g.strokeText(price, x + a + 8, y + 13.5);
+    g.fillStyle = T.ink; g.fillText(name, x + 2, y + 13.5); g.fillStyle = hot ? T.hot : T.ink; g.fillText(price, x + a + 8, y + 13.5); g.globalAlpha = 1;
   }
   for (const k of born.keys()) if (!now.has(k)) born.delete(k);
 };
@@ -451,5 +433,5 @@ addEventListener('scroll', () => { dirty = true; }, { passive: true });
 zoom = still.matches ? 1 : 0.55; requestAnimationFrame(tick); drawSaved(); load();
 if (!kept.from && !url.from) { const b = el('button', '', 'Use my location'); b.onclick = locate; $('near').append('Not leaving from Berlin? ', b); }
 if ('serviceWorker' in navigator && window === window.top) navigator.serviceWorker.register('sw.js').catch(() => {});
-document.fonts?.ready.then(() => { dirty = true; });
+document.fonts?.load('16px AtlasSerif').then(() => { dirty = true; });
 })();

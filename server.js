@@ -16,6 +16,7 @@ const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/sw.js': ['sw.js', 'text/javascript; charset=utf-8'],
+  ...Object.fromEntries(['serif-latin', 'serif-latin-ext', 'sans-latin', 'sans-latin-ext'].map(f => [`/fonts/${f}.woff2`, [`fonts/${f}.woff2`, 'font/woff2']])),
   '/share.png': ['share.png', 'image/png'],
   '/airports.json': ['airports.json', 'application/json; charset=utf-8'],
   '/land.json': ['land.json', 'application/json'],

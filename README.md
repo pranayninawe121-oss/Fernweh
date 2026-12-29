@@ -42,5 +42,6 @@ The address bar holds the current search, or the trip that is open, so any link 
 
 - Fares: [Travelpayouts / Aviasales](https://www.travelpayouts.com/)
 - Airports: [OurAirports](https://ourairports.com/), public domain, shortened
+- Type: [Hedvig Letters](https://github.com/hedviginsurance) Serif and Sans, SIL Open Font License, served from here
 - Map: [Natural Earth](https://www.naturalearthdata.com/), public domain, via [world-atlas](https://github.com/topojson/world-atlas) (ISC)
 - [d3-geo](https://github.com/d3/d3-geo), [d3-array](https://github.com/d3/d3-array) and [topojson-client](https://github.com/topojson/topojson-client) (ISC)
