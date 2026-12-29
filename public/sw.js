@@ -1,5 +1,5 @@
 // Keeps a copy of the page, so it opens at once while a sleeping server wakes up. Fares are never kept.
-const STORE = 'fernweh-6';
+const STORE = 'fernweh-7';
 const SHELL = ['/', '/app.js', '/globe.js', '/earth.jpg', '/relief.jpg', '/fonts/figtree-latin.woff2', '/airports.json', '/land.json', '/countries.json', '/vendor/d3-array.min.js', '/vendor/d3-geo.min.js', '/vendor/topojson-client.min.js'];
 let asleep = 0;
 const ours = r => r.ok && r.headers.get('x-app') === 'fernweh'; // not the host's own waiting page

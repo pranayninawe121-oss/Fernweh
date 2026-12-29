@@ -151,6 +151,18 @@ const roll = to => {
   step(t0);
 };
 // Lowest fare seen for each month. Taller means dearer.
+// The search card repeats month and budget as simple menus. The charts below show the same choice.
+const labels = () => { for (const b of document.querySelectorAll('[data-for]')) b.textContent = b.dataset.for === 'cap' ? $('bv').textContent : $(b.dataset.for).selectedOptions[0]?.dataset.short || $(b.dataset.for).selectedOptions[0]?.textContent || ''; };
+const option = (value, text, short) => { const o = el('option', '', text); o.value = value; if (short) o.dataset.short = short; return o; };
+let budgetKey = '';
+const budgets = c => {
+  const key = [s.cur, c].join(); if (key !== budgetKey) {
+    budgetKey = key; const steps = [50, 75, 100, 150, 200, 300, 500, 1000].map(v => v * (s.cur === 'INR' ? 100 : 1)); if (c && !steps.includes(c)) steps.push(c);
+    $('cap').replaceChildren(option('', 'Any price'), ...steps.sort((a, b) => a - b).map(v => option(v, `Up to ${money(v)}`)));
+  }
+  $('cap').value = c || '';
+};
+const pickMonth = k => { if (k === s.month) return; s.month = k; $('mo').value = k; labels(); [...$('mon').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k)); limitN = 12; anyPrice(); load(); };
 const months = () => {
   const now = new Date(), ok = anyKey === fareKey(), low = {};
   if (ok) for (const f of anyFares) if (fits(f, false)) { const m = f.out.slice(0, 7); if (!low[m] || f.price < low[m]) low[m] = f.price; }
@@ -159,8 +171,9 @@ const months = () => {
   $('mon').replaceChildren(...list.map(([k, name, p]) => {
     const has = p > 0 && isFinite(p), b = el('button', k && p === lo ? 'low' : ''), bar = el('span', 'bar'); bar.style.height = has ? `${Math.max(14, p / hi * 100)}%` : '6px';
     b.setAttribute('aria-pressed', k === s.month); b.append(el('span', '', has ? money(p) : ''), bar, el('span', '', name));
-    b.onclick = () => { if (k === s.month) return; s.month = k; for (const c of $('mon').children) c.setAttribute('aria-pressed', c === b); limitN = 12; anyPrice(); load(); }; return b;
+    b.dataset.k = k; b.onclick = () => pickMonth(k); return b;
   })); $('mon').scrollLeft = keep;
+  $('mo').replaceChildren(...list.map(([k, name, p]) => { const long = k ? day(`${k}-01`).toLocaleDateString('en-GB', { month: 'long' }) : 'Any month'; return option(k, k && p > 0 && isFinite(p) ? `${long}, from ${money(p)}` : long, long); })); $('mo').value = s.month; labels();
 };
 const render = () => {
   const c = cap(), k = +$('max').value; $('bv').textContent = c ? `Up to ${money(c)}` : 'Any price';
@@ -171,7 +184,7 @@ const render = () => {
   const by = { price: (a, b) => a.price - b.price, km: (a, b) => a.price / km(place(a)) - b.price / km(place(b)), soon: (a, b) => a.out.localeCompare(b.out) || a.price - b.price };
   const cheap = [...deals].sort(by.price); hotSet = new Set(cheap.slice(0, 3).map(f => f.to)); marks = cheap;
   deals.sort(by[s.sort] || by.price);
-  $('h1c').textContent = $('fromn').textContent = AIR.get(s.from).city; for (const b of document.querySelectorAll('[data-for]')) b.textContent = $(b.dataset.for).selectedOptions[0]?.textContent || ''; $('go').lastChild.textContent = loading || failed || !deals.length ? 'See results' : `Show ${deals.length} place${deals.length > 1 ? 's' : ''}`; $('h1r').textContent = s.region === 'Anywhere' ? 'anywhere' : s.region === 'Americas' ? 'the Americas' : s.region;
+  $('h1c').textContent = $('fromn').textContent = AIR.get(s.from).city; budgets(c); labels(); $('go').lastChild.textContent = loading || failed || !deals.length ? 'See results' : `Show ${deals.length} place${deals.length > 1 ? 's' : ''}`; $('h1r').textContent = s.region === 'Anywhere' ? 'anywhere' : s.region === 'Americas' ? 'the Americas' : s.region;
   roll(cheap[0]?.price || 0);
   if (!loading) $('count').textContent = failed ? 'No fares loaded' : deals.length ? `${deals.length} place${deals.length > 1 ? 's' : ''}` : 'Nothing fits yet';
   if (!deals.length && !failed && !loading) $('list').replaceChildren(el('p', 'dim', 'Try a higher budget, another month or fewer filters.'));
@@ -379,20 +392,35 @@ const draw = t => {
   }
   // Price labels, cheapest first, only where there's room
   const boxes = [], show = sel ? hits.filter(h => h.f.to === sel.to).map(h => ({ ...h, f: sel })) : peek ? [...hits].sort((a, b) => (b.f.to === peek.to) - (a.f.to === peek.to)).map(h => (h.f.to === peek.to ? { ...h, f: peek } : h)) : hits, now = new Set();
+  const lines = [], tags = [];
+  const keepClear = cur ? [] : hits.filter(h => hotSet.has(h.f.to)).map(h => ({ to: h.f.to, x: h.x, y: h.y })); if (!cur && seen(from)) { const [x, y] = proj(from); keepClear.push({ to: '', x, y }); }
   g.textBaseline = 'middle';
   for (const h of show) {
     if (boxes.length >= (W < 600 ? 9 : 20)) break;
     const hot = cur ? h.f.to === cur.to : hotSet.has(h.f.to), name = place(h.f).city, price = money(h.f.price);
     g.font = '600 13px Figtree,sans-serif'; const a = g.measureText(name).width; g.font = '800 14px Figtree,sans-serif'; const w = a + g.measureText(price).width + 26;
-    const x = Math.max(6, Math.min(W - w - 6, h.x - w / 2)), under = h.y - 42 < padT, y = under ? h.y + 14 : h.y - 42;
-    if (y < padT + (sel ? 0 : 50 * covered) || y + 26 > H - (phone() ? 90 : 4)) continue;
-    if (boxes.some(b => x < b.x + b.w + 4 && x + w + 4 > b.x && y < b.y + 30 && y + 30 > b.y)) continue;
-    if (x + w > W - 72 && y + 26 > H - (phone() ? 160 : 210)) continue;
+    // Above the point if there's room. The three cheapest try more spots, tied to their point by a line, so they always show.
+    const mid2 = h.x - w / 2, spots = [[mid2, h.y - 42, 'up'], [mid2, h.y + 14, 'down']];
+    if (hot) spots.push([h.x + 16, h.y - 14], [h.x - w - 16, h.y - 14], ...[0, 0.6, -0.6, 1.1, -1.1].flatMap(k => [[mid2 + k * w, h.y + 48], [mid2 + k * w, h.y - 76]]), ...[0, 0.7, -0.7].flatMap(k => [[mid2 + k * w, h.y + 84], [mid2 + k * w, h.y - 112]]));
+    const free = ([sx, y]) => {
+      const x = Math.max(6, Math.min(W - w - 6, sx));
+      if (y < padT + (sel ? 0 : 50 * covered) || y + 28 > H - (phone() ? 88 : 4) || (x + w > W - 72 && y + 26 > H - (phone() ? 160 : 210))) return false;
+      if (boxes.some(b => x < b.x + b.w + 4 && x + w + 4 > b.x && y < b.y + 32 && y + 32 > b.y)) return false;
+      return !keepClear.some(q => q.to !== h.f.to && q.x > x - 7 && q.x < x + w + 7 && q.y > y - 7 && q.y < y + 35);
+    };
+    const spot = spots.find(free); if (!spot) continue;
+    const x = Math.max(6, Math.min(W - w - 6, spot[0])), y = spot[1], side = spot[2];
     boxes.push({ x, y, w }); now.add(h.f.to); if (!born.has(h.f.to)) born.set(h.f.to, t); const age = still.matches ? 1 : Math.max(0, Math.min(1, (t - born.get(h.f.to)) / 240)); if (age < 1) dirty = true; g.globalAlpha = age; h.box = { x, y, w }; const hit = hits.find(q => q.f.to === h.f.to); if (hit) hit.box = h.box;
-    const tip = Math.max(x + 14, Math.min(x + w - 14, h.x)); g.save(); g.shadowColor = '#04103a73'; g.shadowBlur = 12; g.shadowOffsetY = 4; g.fillStyle = hot ? chip.hot : chip.bg;
-    g.beginPath(); g.roundRect(x, y, w, 28, 10); if (under) { g.moveTo(tip - 6, y + 1); g.lineTo(tip, y - 6); g.lineTo(tip + 6, y + 1); } else { g.moveTo(tip + 6, y + 27); g.lineTo(tip, y + 34); g.lineTo(tip - 6, y + 27); } g.fill(); g.restore();
+    const tip = Math.max(x + 14, Math.min(x + w - 14, h.x));
+    const alpha = g.globalAlpha; g.globalAlpha = 1;
+    if (!side) lines.push(() => { g.globalAlpha = alpha; g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.beginPath(); g.moveTo(h.x, h.y); g.lineTo(Math.max(x + 6, Math.min(x + w - 6, h.x)), Math.max(y + 4, Math.min(y + 24, h.y))); g.stroke(); g.beginPath(); g.arc(h.x, h.y, 5, 0, 7); g.fillStyle = chip.hot; g.fill(); g.stroke(); g.globalAlpha = 1; });
+    tags.push(() => { g.globalAlpha = alpha;
+    g.save(); g.shadowColor = '#04103a73'; g.shadowBlur = 12; g.shadowOffsetY = 4; g.fillStyle = hot ? chip.hot : chip.bg;
+    g.beginPath(); g.roundRect(x, y, w, 28, 10); if (side === 'down') { g.moveTo(tip - 6, y + 1); g.lineTo(tip, y - 6); g.lineTo(tip + 6, y + 1); } else if (side === 'up') { g.moveTo(tip + 6, y + 27); g.lineTo(tip, y + 34); g.lineTo(tip - 6, y + 27); } g.fill(); g.restore();
     g.fillStyle = chip.ink; g.font = '600 13px Figtree,sans-serif'; g.fillText(name, x + 10, y + 14.5); g.font = '800 14px Figtree,sans-serif'; g.fillText(price, x + a + 16, y + 14.5); g.globalAlpha = 1;
+    });
   }
+  for (const paint of [...lines, ...tags]) paint(); // lines first, so none crosses a label
   for (const k of born.keys()) if (!now.has(k)) born.delete(k);
 };
 const tick = t => {
@@ -426,6 +454,8 @@ const change = () => { remember(); limitN = 12; closeSheet(); bins(); render(); 
 for (const k of ['trip', 'cur']) $(k).onchange = e => { s[k] = e.target.value; limitN = 12; anyPrice(); load(); };
 $('len').onchange = e => { const was = weekend(); s.len = e.target.value; if (was || weekend()) { limitN = 12; anyPrice(); load(); } else change(); }; $('direct').onchange = e => { s.direct = e.target.checked; change(); };
 $('sort').onchange = e => { s.sort = e.target.value; remember(); limitN = 12; render(); };
+$('mo').onchange = e => pickMonth(e.target.value);
+$('cap').onchange = e => { const v = +e.target.value; anyPrice(); if (v) { maxPrice = v; if (top) $('max').value = Math.max(1, Math.min(23, Math.round(v / top * 24))); } limitN = 12; peek = null; if (sel) closeSheet(); render(); };
 let step = 24; $('max').oninput = () => { maxPrice = 0; if (step !== $('max').value) { step = $('max').value; navigator.vibrate?.(6); } limitN = 12; peek = null; if (sel) closeSheet(); render(); }; $('more').onclick = () => { limitN += 24; render(); };
 $('reg').append(...['Anywhere', 'Europe', 'Asia', 'Africa', 'Americas', 'Oceania'].map(r => { const b = el('button', '', r); b.setAttribute('aria-pressed', r === s.region); b.onclick = () => { s.region = r; for (const c of $('reg').children) c.setAttribute('aria-pressed', c === b); anyPrice(); change(); const f = marks[0]; if (f && r !== 'Anywhere') flyTo({ Europe: [13, 49], Asia: [95, 24], Africa: [20, 3], Americas: [-80, 15], Oceania: [145, -25] }[r], r === 'Europe' ? 2.4 : 1.4); else flyTo(AIR.get(s.from).at); }; return b; }));
 if (![...$('reg').children].some(b => b.textContent === s.region)) { s.region = 'Anywhere'; $('reg').firstChild.setAttribute('aria-pressed', true); }

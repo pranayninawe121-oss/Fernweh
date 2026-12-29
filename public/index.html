@@ -22,7 +22,7 @@ select{cursor:pointer;-webkit-appearance:none;appearance:none;background:none;bo
 .lh{display:flex;justify-content:space-between;align-items:center;gap:16px}.tx{display:inline-flex;align-items:center;gap:7px;color:var(--blue2);font-weight:700;flex:none}
 
 /* Globe */
-#stage{position:fixed;inset:0 0 auto;height:74svh;min-height:520px;z-index:0;overflow:hidden;background:var(--sky)}
+#stage{position:fixed;inset:0 0 auto;height:74svh;min-height:480px;z-index:0;overflow:hidden;background:var(--sky)}
 canvas{position:absolute;inset:0;width:100%;height:100%}#globe{touch-action:pan-y;cursor:grab}#globe:active{cursor:grabbing}
 #hd{position:absolute;inset:0 0 auto;padding:8px 20px 10px;pointer-events:none;z-index:1;color:#fff}#hd>*{pointer-events:auto}#hd::before{content:"";position:absolute;inset:0 0 -56px;z-index:-1;pointer-events:none;opacity:var(--cover,0);background:linear-gradient(#0a2c96f5,#0f38b0eb calc(100% - 76px),#0f38b000)}[data-look=dark] #hd::before{background:linear-gradient(#050a1df5,#0a1840eb calc(100% - 76px),#0a184000)}.sel #hd::before{opacity:0}
 header{display:flex;align-items:center;gap:8px;min-height:48px}header b{font-size:20px;font-weight:800;letter-spacing:-.02em;flex:1;display:flex;align-items:center;gap:8px}header b .i{width:24px;height:24px;fill:#ffc53d;stroke:none}
@@ -34,13 +34,13 @@ h1,#near{transition:opacity .3s}.sel h1,.sel #near{opacity:0;pointer-events:none
 #tools{position:absolute;right:16px;bottom:104px;display:grid;gap:8px;z-index:1}#tools button{width:46px;height:46px;border-radius:14px;background:var(--card);color:var(--blue2);display:grid;place-items:center;box-shadow:var(--s2)}#tools #zin,#tools #zout{display:none}
 
 /* Page */
-#side{position:relative;z-index:2;margin-top:calc(max(74svh,520px) - 84px);background:linear-gradient(transparent 84px,var(--page) 84px);padding:0 16px 48px;display:grid;gap:32px;align-content:start}
+#side{position:relative;z-index:2;margin-top:calc(max(74svh,480px) - 84px);background:linear-gradient(transparent 84px,var(--page) 84px);padding:0 16px 48px;display:grid;gap:32px;align-content:start}
 #card{box-shadow:var(--s2);padding:10px;display:grid;gap:8px}
 .fld{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 14px;border-radius:14px;background:var(--page);text-align:left;position:relative;cursor:pointer}.fld>.i:first-child{color:var(--blue)}.fld>span{flex:1;display:grid;line-height:1.25}.fld small{font-size:14px;color:var(--dim)}.fld b{font-size:17px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fld>.i:last-child:not(:first-child){color:var(--dim);width:18px}
 .fld select{position:absolute;inset:0;width:100%;height:100%;opacity:0}.fld:has(select:focus-visible),.fld:has(input:focus-visible){outline:3px solid var(--blue)}.fld:has(#len[hidden]){display:none}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two:has(#len[hidden]){grid-template-columns:1fr}
 #direct{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer;margin:0}.sw{width:44px;height:26px;border-radius:26px;background:var(--bar);flex:none;position:relative;transition:background .2s}.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:transform .2s}#direct:checked~.sw{background:var(--blue)}#direct:checked~.sw::after{transform:translateX(18px)}
-#go{min-height:56px;font-size:18px}
+#go{min-height:56px;font-size:17px;padding-inline:12px;flex:1}.act{display:flex;gap:8px}.fld.ns{width:auto;flex:none;min-height:56px;gap:10px;padding-inline:14px 12px}.fld.ns>b{font-size:16px}.fld.ns>.sw{flex:none;display:block}
 .sat{background:#1a5fc0 url(earth.jpg);background-repeat:no-repeat;position:relative;display:block;overflow:hidden}
 .dot{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:#ffc53d;border:3px solid #fff;box-shadow:0 2px 8px #0009}
 #ideas{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:16px;margin:12px -16px -44px;padding:4px calc(100% - 248px) 48px 16px;scrollbar-width:none}
@@ -101,11 +101,11 @@ html:has(#aboutapp:popover-open){overflow:hidden}
 <section id="card" class="box" aria-label="Search">
 <button id="from" class="fld" aria-haspopup="dialog"><svg class="i " aria-hidden="true"><use href="#i-from"/></svg><span><small>Flying from</small><b id="fromn">Berlin</b></span><svg class="i " aria-hidden="true"><use href="#i-chev"/></svg></button>
 <div class="two"><label class="fld"><svg class="i " aria-hidden="true"><use href="#i-trip"/></svg><span><small>Trip</small><b data-for="trip"></b></span><select id="trip" aria-label="Trip type"><option value="return">Return</option><option value="one">One way</option></select></label><label class="fld"><svg class="i " aria-hidden="true"><use href="#i-stay"/></svg><span><small>Length</small><b data-for="len"></b></span><select id="len" aria-label="How long"><option value="">Any length</option><option value="weekend">Weekend</option><option value="1-4">1 to 4 nights</option><option value="5-9">About a week</option><option value="10-17">About two weeks</option><option value="18-99">Longer</option></select></label></div>
-<label class="fld"><svg class="i " aria-hidden="true"><use href="#i-direct"/></svg><span><b>Nonstop only</b></span><input type="checkbox" id="direct" role="switch"><span class="sw" style="flex:none"></span></label>
-<button id="go" class="main"><svg class="i " aria-hidden="true"><use href="#i-search"/></svg><span>Search</span></button></section>
+<div class="two"><label class="fld"><svg class="i " aria-hidden="true"><use href="#i-when"/></svg><span><small>When</small><b data-for="mo">Any month</b></span><select id="mo" aria-label="Month"><option value="">Any month</option></select></label><label class="fld"><svg class="i " aria-hidden="true"><use href="#i-budget"/></svg><span><small>Budget</small><b data-for="cap">Any price</b></span><select id="cap" aria-label="Highest price"><option value="">Any price</option></select></label></div>
+<div class="act"><label class="fld ns"><b>Nonstop</b><input type="checkbox" id="direct" role="switch"><span class="sw"></span></label><button id="go" class="main"><span>Search</span></button></div></section>
 <section id="kept" hidden><h2>Saved trips</h2><ul id="saved"></ul></section>
 <section id="sug"><div class="lh"><h2 id="sh">Ideas from here</h2><button id="lucky" class="tx"><svg class="i " aria-hidden="true"><use href="#i-dice"/></svg> Surprise me</button></div><div id="ideas"></div></section>
-<section class="box"><h2>When</h2><div id="mon" role="group" aria-label="Month, with the lowest fare seen"></div></section>
+<section class="box"><h2>Cheapest months</h2><div id="mon" role="group" aria-label="Month, with the lowest fare seen"></div></section>
 <section class="box"><div class="bt"><label for="max">Budget</label><span id="bv"></span></div><div id="hist" aria-hidden="true"></div><input type="range" id="max" min="1" max="24" value="24"></section>
 <section id="found"><div id="reg" role="group" aria-label="Region"></div><div class="lh"><h2 id="count" aria-live="polite"></h2><select id="sort" aria-label="Sort by"><option value="price">Cheapest first</option><option value="km">Farthest for the money</option><option value="soon">Leaving soonest</option></select></div><p class="fine" id="note" style="margin:0 0 14px"></p><ol id="list"></ol><div id="end"><button class="ghost" id="more" hidden>Show more</button><button class="ghost" id="share">Share this search</button></div></section>
 <p class="fine">Bags and seats often cost extra. The booking site has the final price.</p>
